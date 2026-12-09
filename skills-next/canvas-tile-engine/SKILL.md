@@ -261,6 +261,7 @@ limits: [server](references/server.md#preview-a-scene-from-the-command-line).
 | Accessible name, keyboard, reduced motion | [core-api: Accessibility](references/core-api.md#accessibility-and-reduced-motion), [events: Keyboard](references/events.md#keyboard-camera-control) |
 | Which flag enables which callback | [events: Flags](references/events.md#flags-and-the-callbacks-they-gate) |
 | Click or hover an item | [events: hitTest pattern](references/events.md#pattern-item-click--hover-via-hittest) |
+| Save the drawing as a PNG (cropped, transparent) | [drawing: export](references/drawing.md#export-an-image-png-of-the-drawing), server: [`fit: "content"`](references/server.md) |
 | Selection/hover highlight, filters | [drawing: styleOf](references/drawing.md#styleof-visibleof-interactiveof) |
 | Shapes, text, images, lines, paths | [drawing: Primitives](references/drawing.md#primitives) |
 | Confine a layer to a region | [drawing: Clipping](references/drawing.md#clipping-a-registration) |

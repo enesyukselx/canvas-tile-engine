@@ -100,6 +100,24 @@ const logPosition = () => {
 :::note Renamed APIs
 :::
 
+#### `getContentBounds(options?)`
+
+Returns the item-space box around every item drawn through the draw components and the handle's draw calls, or `null` when there is none (and before mount). Pass it to `fitBounds` to show everything, or to a renderer's `exportCanvas` to [save an image](./drawing_and_layers.md#exporting-an-image) of just the drawing.
+
+```tsx
+const showEverything = () => {
+    const content = engine.getContentBounds();
+    if (content) {
+        engine.fitBounds(content, { paddingPx: 24 });
+    }
+};
+
+// Only layers 2 and up, not a board or a hover highlight below them
+const art = engine.getContentBounds({ layers: (layer) => layer >= 2 });
+```
+
+Items hidden by `visibleOf` are skipped and a `clip` limits its draw's box. Rotation, `origin`, stroke width and screen-pixel sizes are not measured, text counts as its anchor point, and grid lines and draw functions are left out.
+
 #### `getVisibleBounds()`
 
 Returns the world coordinate bounds of the visible viewport. Useful for knowing which cells are on screen.

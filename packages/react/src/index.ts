@@ -71,6 +71,8 @@ export type {
     BoundedItem,
     FitScaleOptions,
     FitBoundsResult,
+    ContentBoundsOptions,
+    ExportImageOptions,
     SpriteRect,
     SpriteSheetOptions,
     SpriteAnimation,

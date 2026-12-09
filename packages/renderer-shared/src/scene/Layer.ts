@@ -111,12 +111,14 @@ export class Layer<TDrawContext extends { ctx: LayerContext }> {
     /**
      * Draw all registered callbacks in layer order.
      * @param dc Drawing context shared with callbacks.
+     * @param include Optional layer filter: a layer it returns false for is
+     * skipped whole (image exports use it to leave out grids and guides).
      */
-    drawAll(dc: TDrawContext) {
+    drawAll(dc: TDrawContext, include?: (layer: number) => boolean) {
         const keys = [...this.layers.keys()].sort((a, b) => a - b);
         for (const layer of keys) {
             const fns = this.layers.get(layer);
-            if (!fns) {
+            if (!fns || (include && !include(layer))) {
                 continue;
             }
             for (const { fn, clip } of fns) {

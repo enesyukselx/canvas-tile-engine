@@ -537,6 +537,9 @@ importers:
       '@canvas-tile-engine/renderer-shared':
         specifier: workspace:^
         version: link:../renderer-shared
+      jsdom:
+        specifier: ^26.1.0
+        version: 26.1.0
 
   packages/renderer-server:
     dependencies:
@@ -601,6 +604,9 @@ importers:
       '@canvas-tile-engine/renderer-shared':
         specifier: workspace:^
         version: link:../renderer-shared
+      jsdom:
+        specifier: ^26.1.0
+        version: 26.1.0
 
 packages:
 

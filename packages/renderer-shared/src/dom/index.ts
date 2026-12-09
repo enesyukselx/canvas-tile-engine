@@ -9,3 +9,5 @@ export { ReducedMotionWatcher } from "./ReducedMotionWatcher";
 export { A11yAttributes } from "./applyA11yAttributes";
 export { initStyles } from "./initStyles";
 export { createKeyDownHandler } from "./keyDownHandler";
+export { withExportView, createExportCanvas, canvasToBlob } from "./exportImage";
+export type { ExportFrame } from "./exportImage";

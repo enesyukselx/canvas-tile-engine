@@ -21,6 +21,7 @@ import {
     RendererDependencies,
     ViewportState,
     DrawTransform,
+    ExportImageOptions,
 } from "@canvas-tile-engine/core";
 import { WebGLDraw, type WebGLDrawContext } from "./modules/WebGLDraw";
 import { CoordinateOverlayRenderer, DebugOverlay } from "@canvas-tile-engine/renderer-shared/canvas2d";
@@ -35,6 +36,9 @@ import {
     SizeController,
     createKeyDownHandler,
     initStyles,
+    withExportView,
+    createExportCanvas,
+    canvasToBlob,
 } from "@canvas-tile-engine/renderer-shared/dom";
 import { GLRenderer } from "./modules/gl/GLRenderer";
 import { ColorParser } from "./utils/color";
@@ -558,33 +562,7 @@ export class RendererWebGL implements IRenderer {
     }
 
     render(): void {
-        const size = this.viewport.getSize();
-        const dpr = this.viewport.dpr;
-        const config = { ...this.config.get(), size: { ...size }, scale: this.camera.scale };
-        const topLeft: Coords = { x: this.camera.x, y: this.camera.y };
-
-        // ── WebGL surface: viewport + background clear ──
-        this.glRenderer.setSize(size.width * dpr, size.height * dpr, size.width, size.height);
-        this.glRenderer.clear(this.colorParser.parse(config.backgroundColor));
-        // Gradient ramp rows stay valid for a whole frame; only here may they be dropped.
-        this.glRenderer.beginFrame();
-
-        // ── Overlay surface: reset transform (cleared each frame) ──
-        this.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        this.overlayCtx.clearRect(0, 0, config.size.width, config.size.height);
-
-        // Draw engine layers (GL primitives + overlay text/draw functions)
-        this.layers.drawAll({
-            gl: this.glRenderer,
-            ctx: this.overlayCtx,
-            camera: this.camera,
-            transformer: this.transformer,
-            config,
-            topLeft,
-        });
-
-        // User custom draw callback (optional) — receives the 2D overlay context
-        this.onDraw?.(this.overlayCtx, topLeft, config, this.drawTransform);
+        const config = this.paintScene(this.viewport.dpr, this.config.get().backgroundColor);
 
         // Coordinate overlay
         if (this.coordinateOverlayRenderer.shouldDraw(this.camera.scale)) {
@@ -598,6 +576,121 @@ export class RendererWebGL implements IRenderer {
                 this.debugOverlay.startFpsLoop();
             }
             this.debugOverlay.draw();
+        }
+    }
+
+    /**
+     * Paint the background, the engine layers and `onDraw` for the current
+     * camera and viewport, at `pixelRatio` device pixels per CSS pixel. The
+     * live frame and image exports share it; the coordinate overlay and the
+     * debug HUD are screen furniture and stay out.
+     */
+    private paintScene(pixelRatio: number, backgroundColor: string, layers?: (layer: number) => boolean) {
+        const size = this.viewport.getSize();
+        const config = { ...this.config.get(), size: { ...size }, scale: this.camera.scale, backgroundColor };
+        const topLeft: Coords = { x: this.camera.x, y: this.camera.y };
+
+        // ── WebGL surface: viewport + background clear ──
+        this.glRenderer.setSize(size.width * pixelRatio, size.height * pixelRatio, size.width, size.height);
+        this.glRenderer.clear(this.colorParser.parse(config.backgroundColor));
+        // Gradient ramp rows stay valid for a whole frame; only here may they be dropped.
+        this.glRenderer.beginFrame();
+
+        // ── Overlay surface: reset transform (cleared each frame) ──
+        this.overlayCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        this.overlayCtx.clearRect(0, 0, config.size.width, config.size.height);
+
+        // Draw engine layers (GL primitives + overlay text/draw functions)
+        this.layers.drawAll(
+            {
+                gl: this.glRenderer,
+                ctx: this.overlayCtx,
+                camera: this.camera,
+                transformer: this.transformer,
+                config,
+                topLeft,
+            },
+            layers,
+        );
+
+        // User custom draw callback (optional) — receives the 2D overlay context
+        if (!layers) {
+            this.onDraw?.(this.overlayCtx, topLeft, config, this.drawTransform);
+        }
+
+        return config;
+    }
+
+    /**
+     * Paint the scene into a new, detached 2D canvas: the current view, or
+     * any world rectangle through `bounds`. The camera and the viewport end
+     * up exactly as they were.
+     *
+     * The image holds the background, every draw registration and `onDraw`,
+     * composited as on screen (the 2D overlay above the WebGL shapes); the
+     * coordinate overlay and the debug HUD are left out.
+     *
+     * A WebGL context can only draw into its own canvas, so the export
+     * repaints the live canvases at the export size and restores them before
+     * returning. That happens within one task, so nothing shows on screen,
+     * but it costs two full renders.
+     *
+     * ```ts
+     * // Just what is drawn, on a transparent background
+     * const bounds = engine.getContentBounds();
+     * if (bounds) {
+     *     const canvas = renderer.exportCanvas({ bounds, backgroundColor: "transparent" });
+     * }
+     * ```
+     * @throws {RangeError} If `padding` or `pixelRatio` is invalid, or the
+     * image would be larger than 16384 px on a side or than this GPU can draw.
+     */
+    exportCanvas(options: ExportImageOptions = {}): HTMLCanvasElement {
+        try {
+            return withExportView(this.camera, this.viewport, this.config, options, (frame) => {
+                if (this.gl.isContextLost()) {
+                    throw new Error("Canvas Tile Engine: cannot export while the WebGL context is lost.");
+                }
+                const { canvas, ctx } = createExportCanvas(frame);
+                for (const el of [this.canvas, this.overlayCanvas]) {
+                    el.width = canvas.width;
+                    el.height = canvas.height;
+                }
+                if (this.gl.drawingBufferWidth !== canvas.width || this.gl.drawingBufferHeight !== canvas.height) {
+                    throw new RangeError(
+                        `Canvas Tile Engine: this GPU cannot draw a ${canvas.width}x${canvas.height} px image ` +
+                            `(it stops at ${this.gl.drawingBufferWidth}x${this.gl.drawingBufferHeight}). ` +
+                            "Lower the scale or the pixel ratio, or export a smaller area.",
+                    );
+                }
+                this.paintScene(frame.pixelRatio, frame.backgroundColor, options.layers);
+                // Device pixels to device pixels: both sources are exactly the export size.
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.drawImage(this.canvas, 0, 0);
+                ctx.drawImage(this.overlayCanvas, 0, 0);
+                return canvas;
+            });
+        } finally {
+            // Back to the on-screen size, and repaint what the export drew over.
+            this.applyCanvasSize();
+            this.render();
+        }
+    }
+
+    /**
+     * {@link exportCanvas} encoded as an image `Blob`, ready to download or
+     * upload. PNG by default; pass `type: "image/webp"` or `"image/jpeg"` and
+     * a `quality` from 0 to 1 for the lossy formats.
+     *
+     * Rejects with a `SecurityError` when the scene drew a cross-origin image
+     * loaded without CORS (`crossOrigin: null`), because the browser refuses
+     * to read such a canvas back.
+     */
+    exportBlob(options: ExportImageOptions & { type?: string; quality?: number } = {}): Promise<Blob> {
+        try {
+            return canvasToBlob(this.exportCanvas(options), options.type, options.quality);
+        } catch (error) {
+            return Promise.reject(error instanceof Error ? error : new Error(String(error)));
         }
     }
 

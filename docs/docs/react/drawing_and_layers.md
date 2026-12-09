@@ -747,3 +747,51 @@ When geometry actually changes (items added, removed, or moved), React's declara
 - For truly static content, use `<StaticRect>`, `<StaticCircle>`, or `<StaticImage>`
 - The engine automatically batches renders when multiple components update in the same frame
   :::
+
+## Exporting an Image
+
+`RendererCanvas` and `RendererWebGL` can paint the scene into a separate canvas, so you can save it as an image without touching what is on screen. Keep the renderer you pass to the component, and call it from a handler:
+
+```tsx
+function Editor() {
+    const engine = useCanvasTileEngine();
+    const [renderer] = useState(() => new RendererCanvas());
+
+    const download = async () => {
+        // Only the drawn items, cropped to them, on a transparent background
+        const content = engine.getContentBounds();
+        if (!content) {
+            return;
+        }
+        const blob = await renderer.exportBlob({ bounds: content, backgroundColor: "transparent" });
+
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "drawing.png";
+        link.click();
+        URL.revokeObjectURL(link.href);
+    };
+
+    return (
+        <>
+            <button onClick={download}>Download PNG</button>
+            <CanvasTileEngine engine={engine} renderer={renderer} config={config}>
+                <CanvasTileEngine.GridLines cellSize={1} layer={0} />
+                <CanvasTileEngine.Rect items={pixels} layer={2} />
+            </CanvasTileEngine>
+        </>
+    );
+}
+```
+
+| Option            | Default                  | Description                                                                                         |
+| :---------------- | :----------------------- | :-------------------------------------------------------------------------------------------------- |
+| `bounds`          | the current view         | Item-space area to export, usually `engine.getContentBounds()`. Not limited by `config.bounds`.     |
+| `padding`         | `0`                      | Margin around `bounds`, in world units. Ignored without `bounds`.                                   |
+| `layers`          | every layer              | `(layer) => boolean`. Return `false` to leave a layer out, for example a grid or a hover highlight. |
+| `pixelRatio`      | `1`                      | Image pixels per CSS pixel. `2` doubles the resolution.                                             |
+| `backgroundColor` | `config.backgroundColor` | Background of the image. Use `"transparent"` for a cutout.                                          |
+
+`exportCanvas(options)` returns the canvas itself; `exportBlob(options)` encodes it and also takes `type` (default `"image/png"`) and `quality`. To leave the grid out of the example above, pass the same filter to both calls: `const layers = (layer: number) => layer >= 2`, then `engine.getContentBounds({ layers })` and `renderer.exportBlob({ bounds, layers })`.
+
+The image uses the current scale, times `pixelRatio`. The coordinate overlay and the debug HUD are never included, an image side may not exceed 16384 px, and cross-origin images without CORS make the browser refuse the export. React Native has no export yet. The full notes are in the [JavaScript guide](../js/drawing_and_layers.md#exporting-an-image).

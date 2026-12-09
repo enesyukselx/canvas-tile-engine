@@ -9,6 +9,7 @@ import type {
     Bounds,
     EventHandlers,
     AccessibilityConfig,
+    ContentBoundsOptions,
     FitBoundsOptions,
     FitBoundsResult,
     DrawHandle,
@@ -177,6 +178,13 @@ export interface EngineHandleBase<TMount, TImage, TCtx> {
         minY: number;
         maxY: number;
     };
+
+    /**
+     * World-space bounds enclosing every item registered through the draw
+     * components and the item draw calls, or `null` when there is none (and
+     * before mount). Pass it to `fitBounds` or to a renderer's `exportCanvas`.
+     */
+    getContentBounds(options?: ContentBoundsOptions): Bounds | null;
 
     /** Move the view center instantly */
     setCenter(center: Coords): void;
@@ -444,6 +452,10 @@ export function useEngineHandle<TMount, TImage, TCtx, TExtras extends object = R
                         maxY: 0,
                     }
                 );
+            },
+
+            getContentBounds(options?: ContentBoundsOptions) {
+                return instanceRef.current?.getContentBounds(options) ?? null;
             },
 
             setCenter(center: Coords) {

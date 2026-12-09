@@ -21,6 +21,7 @@ import {
     RendererDependencies,
     ViewportState,
     DrawTransform,
+    ExportImageOptions,
 } from "@canvas-tile-engine/core";
 import {
     canvas2dClipAdapter,
@@ -38,6 +39,9 @@ import {
     SizeController,
     createKeyDownHandler,
     initStyles,
+    withExportView,
+    createExportCanvas,
+    canvasToBlob,
 } from "@canvas-tile-engine/renderer-shared/dom";
 import { BrowserCanvasDraw, BrowserContext2D, createBrowserCanvasDraw } from "./modules/createCanvasDraw";
 
@@ -483,30 +487,12 @@ export class RendererCanvas implements IRenderer {
     }
 
     render(): void {
-        const size = this.viewport.getSize();
         const dpr = this.viewport.dpr;
-        const config = { ...this.config.get(), size: { ...size }, scale: this.camera.scale };
-        const topLeft: Coords = { x: this.camera.x, y: this.camera.y };
 
         // Reset transform for HiDPI support (canvas.width/height changes reset transform)
         this.canvasContext.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        // Clear background
-        this.canvasContext.clearRect(0, 0, config.size.width, config.size.height);
-        this.canvasContext.fillStyle = config.backgroundColor;
-        this.canvasContext.fillRect(0, 0, config.size.width, config.size.height);
-
-        // Draw engine layers
-        this.layers.drawAll({
-            ctx: this.canvasContext,
-            camera: this.camera,
-            transformer: this.transformer,
-            config,
-            topLeft,
-        });
-
-        // User custom draw callback (optional)
-        this.onDraw?.(this.canvasContext, topLeft, config, this.drawTransform);
+        const config = this.paintScene(this.canvasContext, this.config.get().backgroundColor);
 
         // Coordinate overlay
         if (this.coordinateOverlayRenderer.shouldDraw(this.camera.scale)) {
@@ -520,6 +506,85 @@ export class RendererCanvas implements IRenderer {
                 this.debugOverlay.startFpsLoop();
             }
             this.debugOverlay.draw();
+        }
+    }
+
+    /**
+     * Paint the background, the engine layers and `onDraw` for the current
+     * camera and viewport onto `ctx`, which is already scaled to CSS pixels.
+     * The live frame and image exports share it; the coordinate overlay and
+     * the debug HUD are screen furniture and stay out.
+     */
+    private paintScene(ctx: CanvasRenderingContext2D, backgroundColor: string, layers?: (layer: number) => boolean) {
+        const size = this.viewport.getSize();
+        const config = { ...this.config.get(), size: { ...size }, scale: this.camera.scale, backgroundColor };
+        const topLeft: Coords = { x: this.camera.x, y: this.camera.y };
+
+        // Clear background
+        ctx.clearRect(0, 0, config.size.width, config.size.height);
+        ctx.fillStyle = config.backgroundColor;
+        ctx.fillRect(0, 0, config.size.width, config.size.height);
+
+        // Draw engine layers
+        this.layers.drawAll(
+            {
+                ctx,
+                camera: this.camera,
+                transformer: this.transformer,
+                config,
+                topLeft,
+            },
+            layers,
+        );
+
+        // User custom draw callback (optional)
+        if (!layers) {
+            this.onDraw?.(ctx, topLeft, config, this.drawTransform);
+        }
+
+        return config;
+    }
+
+    /**
+     * Paint the scene into a new, detached canvas: the current view, or any
+     * world rectangle through `bounds`. The live canvas, the camera and the
+     * viewport are untouched, and nothing is animated or re-rendered.
+     *
+     * The image holds the background, every draw registration and `onDraw`;
+     * the coordinate overlay and the debug HUD are left out.
+     *
+     * ```ts
+     * // Just what is drawn, on a transparent background
+     * const bounds = engine.getContentBounds();
+     * if (bounds) {
+     *     const canvas = renderer.exportCanvas({ bounds, backgroundColor: "transparent" });
+     * }
+     * ```
+     * @throws {RangeError} If `padding` or `pixelRatio` is invalid, or the
+     * image would be larger than 16384 px on a side.
+     */
+    exportCanvas(options: ExportImageOptions = {}): HTMLCanvasElement {
+        return withExportView(this.camera, this.viewport, this.config, options, (frame) => {
+            const { canvas, ctx } = createExportCanvas(frame);
+            this.paintScene(ctx, frame.backgroundColor, options.layers);
+            return canvas;
+        });
+    }
+
+    /**
+     * {@link exportCanvas} encoded as an image `Blob`, ready to download or
+     * upload. PNG by default; pass `type: "image/webp"` or `"image/jpeg"` and
+     * a `quality` from 0 to 1 for the lossy formats.
+     *
+     * Rejects with a `SecurityError` when the scene drew a cross-origin image
+     * loaded without CORS (`crossOrigin: null`), because the browser refuses
+     * to read such a canvas back.
+     */
+    exportBlob(options: ExportImageOptions & { type?: string; quality?: number } = {}): Promise<Blob> {
+        try {
+            return canvasToBlob(this.exportCanvas(options), options.type, options.quality);
+        } catch (error) {
+            return Promise.reject(error instanceof Error ? error : new Error(String(error)));
         }
     }
 

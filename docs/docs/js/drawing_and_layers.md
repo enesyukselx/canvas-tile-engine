@@ -1059,3 +1059,58 @@ The engine automatically calls `render()` when:
 - The viewport is resized.
 
 For all other changes (adding shapes, changing config, loading images), you must call `render()` manually.
+
+## Exporting an Image
+
+`RendererCanvas` and `RendererWebGL` can paint the scene into a separate canvas, so you can save it as an image. The export does not touch what is on screen: the camera, the viewport and the visible canvas stay as they are.
+
+```typescript
+const renderer = new RendererCanvas();
+const engine = new CanvasTileEngine(wrapper, config, renderer);
+// ... draw ...
+
+// Only the drawn items, cropped to them, on a transparent background
+const content = engine.getContentBounds();
+if (content) {
+    const blob = await renderer.exportBlob({ bounds: content, backgroundColor: "transparent" });
+
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "drawing.png";
+    link.click();
+    URL.revokeObjectURL(link.href);
+}
+```
+
+| Method                  | Returns             | Description                                                                         |
+| :---------------------- | :------------------ | :---------------------------------------------------------------------------------- |
+| `exportCanvas(options)` | `HTMLCanvasElement` | A new canvas with the image, not attached to the page.                              |
+| `exportBlob(options)`   | `Promise<Blob>`     | The same image encoded. Also takes `type` (default `"image/png"`) and `quality`.    |
+
+| Option            | Default                  | Description                                                                                              |
+| :---------------- | :----------------------- | :------------------------------------------------------------------------------------------------------- |
+| `bounds`          | the current view         | Item-space area to export, usually `engine.getContentBounds()`. Not limited by `config.bounds`.          |
+| `padding`         | `0`                      | Margin around `bounds`, in world units. Ignored without `bounds`.                                        |
+| `layers`          | every layer              | `(layer) => boolean`. Return `false` to leave a layer out, for example a grid or a hover highlight.      |
+| `pixelRatio`      | `1`                      | Image pixels per CSS pixel. `2` doubles the resolution.                                                  |
+| `backgroundColor` | `config.backgroundColor` | Background of the image. Use `"transparent"` for a cutout.                                               |
+
+The image uses the current scale: a 3 x 4 cell area at scale 20 is 60 x 80 px, times `pixelRatio`. To export at a different zoom without changing the view, raise `pixelRatio`.
+
+```typescript
+// The artwork on layers 2 and up, without the grid on layer 0, at double resolution
+const layers = (layer: number) => layer >= 2;
+const bounds = engine.getContentBounds({ layers });
+if (bounds) {
+    const canvas = renderer.exportCanvas({ bounds, layers, padding: 0.5, pixelRatio: 2, backgroundColor: "transparent" });
+}
+```
+
+Notes:
+
+- The coordinate overlay and the debug HUD are never part of the image.
+- `onDraw` is not on a layer: it is painted without a `layers` filter and skipped with one.
+- An image side may not exceed 16384 px (after `pixelRatio`); a larger request throws a `RangeError`. With `RendererWebGL` the GPU's own limit can be lower, which also throws.
+- Images drawn from another origin without CORS taint the canvas, and the browser then refuses `exportBlob`. Load them with `crossOrigin` set.
+- `RendererWebGL` repaints its own canvases at the export size and back within the same task, so nothing flickers, but call it outside a draw callback.
+- On the server, use `renderToBuffer({ fit: "content" })` instead. See [Server Rendering](../server/rendering.md#fit-the-image-to-the-content).

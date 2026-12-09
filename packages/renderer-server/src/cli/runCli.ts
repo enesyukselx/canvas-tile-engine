@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import type { CanvasTileEngine, CanvasTileEngineConfig, Coords } from "@canvas-tile-engine/core";
 import type { Image } from "@napi-rs/canvas";
+import { exportView } from "@canvas-tile-engine/renderer-shared/geometry";
 import { GlobalFonts, registerFont } from "../fonts";
 import { renderToBuffer } from "../renderToBuffer";
 import type { ImageFormat, ServerMount } from "../types";
@@ -39,6 +40,8 @@ interface CliOptions {
     format: ImageFormat;
     grid: boolean;
     coords: boolean;
+    fit: boolean;
+    padding?: number;
     center?: Coords;
     scale?: number;
     size?: { width: number; height: number };
@@ -84,6 +87,10 @@ Options:
       --scale <px>          Zoom to this many pixels per world unit, like
                             engine.setScale, even outside the zoom limits
       --size <WxH>          Resize the viewport (CSS pixels), keeping the center
+      --fit                 Size the image to the drawn items instead of the
+                            viewport (not with --center or --size); set
+                            backgroundColor: "transparent" in config for a cutout
+      --padding <units>     World units of margin around the items with --fit
       --pixel-ratio <n>     Output pixel ratio (default 1)
       --quality <0-100>     JPEG/WebP quality
       --font <file[=family]>
@@ -153,6 +160,8 @@ async function render(options: CliOptions, io: CliIO): Promise<void> {
         pixelRatio: options.pixelRatio,
         format: options.format,
         quality: options.quality,
+        fit: options.fit ? "content" : undefined,
+        padding: options.padding,
         draw: async (engine) => {
             // The engine starts exactly like the app, so gridAligned snapping and
             // bounds clamping of the initial center match what the app shows.
@@ -189,6 +198,19 @@ async function render(options: CliOptions, io: CliIO): Promise<void> {
                 maxScale: live.maxScale,
                 size: engine.getSize(),
             };
+            if (options.fit) {
+                // renderToBuffer frames the content after draw returns; report that frame.
+                const content = engine.getContentBounds();
+                if (content) {
+                    const view = exportView(content, camera.scale, options.padding, options.pixelRatio);
+                    camera.center = view.center;
+                    camera.size = { width: view.width, height: view.height };
+                } else {
+                    io.stderr(
+                        "note: --fit found no items with bounds (grid lines and custom drawing have none), so the viewport was rendered\n",
+                    );
+                }
+            }
         },
     });
 
@@ -321,6 +343,8 @@ function parseCliArgs(argv: readonly string[]): CliOptions | "help" | "version" 
             out: { type: "string", short: "o" },
             grid: { type: "boolean" },
             coords: { type: "boolean" },
+            fit: { type: "boolean" },
+            padding: { type: "string" },
             center: { type: "string" },
             scale: { type: "string" },
             size: { type: "string" },
@@ -345,6 +369,15 @@ function parseCliArgs(argv: readonly string[]): CliOptions | "help" | "version" 
         throw new UsageError(`expected one preview module, got ${positionals.length}: ${positionals.join(" ")}`);
     }
 
+    if (values.fit && (values.center !== undefined || values.size !== undefined)) {
+        throw new UsageError(
+            "--fit sizes the image to the drawn items, so it cannot be combined with --center or --size",
+        );
+    }
+    if (values.padding !== undefined && !values.fit) {
+        throw new UsageError("--padding only applies with --fit");
+    }
+
     const module = positionals[0];
     const out = values.out ?? `${basename(module, extname(module))}.png`;
     return {
@@ -353,6 +386,8 @@ function parseCliArgs(argv: readonly string[]): CliOptions | "help" | "version" 
         format: formatOf(out),
         grid: values.grid ?? false,
         coords: values.coords ?? false,
+        fit: values.fit ?? false,
+        padding: values.padding === undefined ? undefined : parsePadding(values.padding),
         center: values.center === undefined ? undefined : parseCenter(values.center),
         scale: values.scale === undefined ? undefined : positiveNumber("--scale", values.scale),
         size: values.size === undefined ? undefined : parseSize(values.size),
@@ -400,6 +435,14 @@ function positiveNumber(flag: string, value: string): number {
     const number = Number(value);
     if (value.trim() === "" || !Number.isFinite(number) || number <= 0) {
         throw new UsageError(`${flag} expects a positive number, got "${value}"`);
+    }
+    return number;
+}
+
+function parsePadding(value: string): number {
+    const number = Number(value);
+    if (value.trim() === "" || !Number.isFinite(number) || number < 0) {
+        throw new UsageError(`--padding expects a number of world units, 0 or more, got "${value}"`);
     }
     return number;
 }
