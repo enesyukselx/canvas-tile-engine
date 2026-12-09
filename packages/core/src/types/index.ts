@@ -111,6 +111,44 @@ export interface FitBoundsResult {
     fitted: boolean;
 }
 
+/**
+ * What a DOM renderer's `exportCanvas` / `exportBlob` puts in the image.
+ * Every field is optional; with none the image is the current view at one
+ * image pixel per CSS pixel.
+ */
+export interface ExportImageOptions {
+    /**
+     * World rectangle to export, in the item space `fitBounds` takes, at the
+     * current scale: the image is exactly this box, wherever the camera is and
+     * whatever `config.bounds` allows. Pass `engine.getContentBounds()` to
+     * export just what is drawn. Default: the current view.
+     */
+    bounds?: Bounds;
+    /** World units of margin added around `bounds`. Default `0`; ignored without `bounds`. */
+    padding?: number;
+    /**
+     * Which layers to paint: return `false` to leave a layer out, e.g.
+     * `(layer) => layer >= 2` to drop a grid and a hover highlight below the
+     * artwork. Default: every layer. `onDraw` is not on a layer and is skipped
+     * whenever a filter is given.
+     */
+    layers?: (layer: number) => boolean;
+    /** Image pixels per CSS pixel. Default `1`; use `window.devicePixelRatio` for a screen-sharp copy. */
+    pixelRatio?: number;
+    /**
+     * Fill behind the drawing. Default: `config.backgroundColor`. Pass
+     * `"transparent"` for a cutout of the drawn items (PNG or WebP only;
+     * JPEG has no alpha).
+     */
+    backgroundColor?: string;
+}
+
+/** Narrows {@link CanvasTileEngine.getContentBounds} to some of the layers. */
+export interface ContentBoundsOptions {
+    /** Return `false` to leave a layer's items out. Default: every layer. */
+    layers?: (layer: number) => boolean;
+}
+
 export interface ViewportBounds {
     left: number;
     top: number;
@@ -501,6 +539,11 @@ export interface ICamera {
     setScaleLimits(minScale: number, maxScale: number): void;
     setCenter(center: Coords, viewportWidth: number, viewportHeight: number): void;
     getCenter(viewportWidth: number, viewportHeight: number): Coords;
+    /**
+     * Put the top-left corner (`x`/`y`) at an exact position, clamped to the
+     * bounds. Optional for custom cameras; the engine's own camera has it.
+     */
+    setTopLeft?(x: number, y: number): void;
     getVisibleBounds(viewportWidth: number, viewportHeight: number): Bounds;
     setBounds(bounds: Bounds): void;
     adjustForResize(dw: number, dh: number): void;

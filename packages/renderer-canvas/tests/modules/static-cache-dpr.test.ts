@@ -155,6 +155,33 @@ describe("browser static cache pixel ratio", () => {
         expect(FakeOffscreenCanvas.created).toHaveLength(2);
     });
 
+    it("re-records for an export at a higher ratio and keeps the screen's bitmap", () => {
+        const { draw, render } = setup(() => 1);
+        draw.drawStaticRect([rect], "rect");
+        const [screen] = FakeOffscreenCanvas.created;
+
+        const [blit] = draw.withExportPixelRatio(4, () => render());
+
+        // A one-off 4x bitmap, blitted instead of the stretched 1x one...
+        expect(FakeOffscreenCanvas.created).toHaveLength(2);
+        const [, sharp] = FakeOffscreenCanvas.created;
+        expect(sharp.width).toBeGreaterThan(400);
+        expect(blit.args[0]).toBe(sharp);
+        // ...and the next screen frame blits the old one, with nothing recorded again.
+        expect(render()[0].args[0]).toBe(screen);
+        expect(FakeOffscreenCanvas.created).toHaveLength(2);
+    });
+
+    it("blits the screen's bitmap for an export at the same or a lower ratio", () => {
+        const { draw, render } = setup(() => 2);
+        draw.drawStaticRect([rect], "rect");
+
+        draw.withExportPixelRatio(1, () => render());
+        draw.withExportPixelRatio(2, () => render());
+
+        expect(FakeOffscreenCanvas.created).toHaveLength(1);
+    });
+
     it("lowers the ratio to fit the per-side cap instead of dropping the cache", () => {
         const { draw } = setup(() => 2);
         // A 1200 x 10 strip at scale 10: 12000 CSS px wide, 24000 px at 2x,

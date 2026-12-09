@@ -8,6 +8,7 @@ import { isItemCollection, type DrawItems, type ItemCollectionChange } from "./m
 import { DEFAULT_VALUES } from "./constants";
 import { normalizeClip, validateCoords, validateScale } from "./utils/validateConfig";
 import { fitScale } from "./utils/fitScale";
+import { itemsBounds, type BoundedItem } from "./utils/itemBounds";
 import { snapCenterToGrid } from "./utils/viewport";
 import type { BrowserCanvas, BrowserElement, DefaultImage, DefaultMount } from "./types/platform";
 import {
@@ -16,6 +17,7 @@ import {
     CanvasTileEngineConfig,
     FitBoundsOptions,
     FitBoundsResult,
+    ContentBoundsOptions,
     AccessibilityConfig,
     ReducedMotionSetting,
     onClickCallback,
@@ -55,6 +57,14 @@ import {
     PathDecorationStyle,
 } from "./types";
 
+/** One item-based registration as `getContentBounds` reads it. */
+interface ContentSource {
+    layer: number;
+    items: unknown;
+    visibleOf?: VisibleOf<unknown>;
+    clip?: Bounds;
+}
+
 /**
  * Core engine wiring camera, config, renderer, events, and draw helpers.
  */
@@ -71,6 +81,8 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
     private drawIdByHandle = new Map<symbol, string>();
     private eventHandlersListeners = new Set<(handlers: Readonly<EventHandlers>) => void>();
     private collectionBindings = new Map<symbol, { handle: DrawHandle; unsubscribe: () => void }>();
+    /** Item lists of the live item-based registrations, read by `getContentBounds`. */
+    private contentSources = new Map<symbol, ContentSource>();
     private pendingFrame: number | undefined;
     private renderRequested = false;
     private renderGeneration = 0;
@@ -407,6 +419,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
         this.destroyed = true;
         this.cancelRequestedRender();
         this.clearCollectionBindings();
+        this.contentSources.clear();
         this.eventHandlersListeners.clear();
         this.animationController.cancelAll();
         this.renderer.destroy();
@@ -716,6 +729,62 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
     }
 
     /**
+     * World-space rectangle enclosing every item currently registered through
+     * the item draw calls (`drawRect`, `drawCircle`, `drawLine`, `drawText`,
+     * `drawPath`, `drawImage` and the `drawStatic*` variants), in the item
+     * space `fitBounds` and a draw `clip` take. Use it to frame or export
+     * exactly what is drawn:
+     *
+     * ```ts
+     * const content = engine.getContentBounds();
+     * if (content) {
+     *     engine.fitBounds(content, { paddingPx: 24 });
+     * }
+     * ```
+     *
+     * Read at call time: items edited in place, `ItemCollection` changes and
+     * `visibleOf` are all current, an item hidden by `visibleOf` is left out,
+     * and a registration's box is cut to its `clip`.
+     *
+     * It is the union of {@link itemsBounds} over the registrations, with the
+     * same limits: rotation, `origin` offsets, stroke widths, pixel sizes
+     * (`sizePx`, `fontPx`) and measured text can reach slightly past the box.
+     * Grid lines, `addDrawFunction` and `onDraw` drawing have no known extent
+     * and are not included.
+     * @param options `layers` narrows the result to the layers it returns
+     * `true` for, e.g. the artwork above a background and a hover highlight.
+     * @returns The bounds, or `null` when no registered item has any.
+     */
+    getContentBounds(options: ContentBoundsOptions = {}): Bounds | null {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const { layer, items, visibleOf, clip } of this.contentSources.values()) {
+            if (options.layers && !options.layers(layer)) {
+                continue;
+            }
+            const list = (Array.isArray(items) ? items : [items]) as BoundedItem[];
+            const box = itemsBounds(visibleOf ? list.filter((item) => visibleOf(item) !== false) : list);
+            if (!box) {
+                continue;
+            }
+            const left = clip ? Math.max(box.minX, clip.minX) : box.minX;
+            const right = clip ? Math.min(box.maxX, clip.maxX) : box.maxX;
+            const top = clip ? Math.max(box.minY, clip.minY) : box.minY;
+            const bottom = clip ? Math.min(box.maxY, clip.maxY) : box.maxY;
+            if (left > right || top > bottom) {
+                continue;
+            }
+            minX = Math.min(minX, left);
+            maxX = Math.max(maxX, right);
+            minY = Math.min(minY, top);
+            maxY = Math.max(maxY, bottom);
+        }
+        return minX === Infinity ? null : { minX, maxX, minY, maxY };
+    }
+
+    /**
      * Move the view center to new world coordinates instantly.
      * Cancels the active move animation; a concurrent zoom keeps running.
      * @param newCenter The new center coordinates.
@@ -959,6 +1028,15 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
     }
 
     /**
+     * Remember a registration's item list for `getContentBounds`. The list is
+     * the one the renderer paints from (a collection's live view included), so
+     * later in-place edits and collection changes are read at call time.
+     */
+    private trackContent(handle: DrawHandle, items: unknown, visibleOf?: VisibleOf<unknown>, clip?: Bounds): void {
+        this.contentSources.set(handle.id, { layer: handle.layer, items, visibleOf, clip });
+    }
+
+    /**
      * Tear down the registration previously stored under `id`, if any:
      * draw callback, hit-test entries, and (for static draws) the offscreen
      * cache. Runs before the replacement is registered so the new call sees
@@ -975,6 +1053,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
         this.drawIds.delete(id);
         this.drawIdByHandle.delete(prev.handle.id);
         this.unbindCollection(prev.handle);
+        this.contentSources.delete(prev.handle.id);
         this.renderer.getDrawAPI().removeDrawHandle(prev.handle);
         this.hitTester.remove(prev.handle);
         if (prev.cacheKey !== undefined) {
@@ -1047,6 +1126,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
         }
         this.trackDrawId(options?.id, handle);
         this.bindCollection(handle, items, data);
+        this.trackContent(handle, data, options?.visibleOf as VisibleOf<unknown> | undefined, clip);
         return handle;
     }
 
@@ -1071,6 +1151,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
             this.hitTester.register(handle, "rect", items, layer, { ignoreSizePx: true, clip });
         }
         this.trackDrawId(cacheKey, handle, cacheKey);
+        this.trackContent(handle, items, undefined, clip);
         return handle;
     }
 
@@ -1099,6 +1180,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
             this.hitTester.register(handle, "circle", items, layer, { ignoreSizePx: true, clip });
         }
         this.trackDrawId(cacheKey, handle, cacheKey);
+        this.trackContent(handle, items, undefined, clip);
         return handle;
     }
 
@@ -1128,6 +1210,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
             this.hitTester.register(handle, "image", items, layer, { ignoreSizePx: true, clip });
         }
         this.trackDrawId(cacheKey, handle, cacheKey);
+        this.trackContent(handle, items, undefined, clip);
         return handle;
     }
 
@@ -1178,6 +1261,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
         }
         this.trackDrawId(options?.id, handle);
         this.bindCollection(handle, items, data);
+        this.trackContent(handle, data, options?.visibleOf as VisibleOf<unknown> | undefined, clip);
         return handle;
     }
 
@@ -1214,6 +1298,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
         }
         this.trackDrawId(options?.id, handle);
         this.bindCollection(handle, items, data);
+        this.trackContent(handle, data, options?.visibleOf as VisibleOf<unknown> | undefined, clip);
         return handle;
     }
 
@@ -1258,6 +1343,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
         });
         this.trackDrawId(options?.id, handle);
         this.bindCollection(handle, items, data);
+        this.trackContent(handle, data, options?.visibleOf as VisibleOf<unknown> | undefined, clip);
         return handle;
     }
 
@@ -1312,6 +1398,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
         }
         this.trackDrawId(options?.id, handle);
         this.bindCollection(handle, items, data);
+        this.trackContent(handle, data, options?.visibleOf as VisibleOf<unknown> | undefined, clip);
         return handle;
     }
 
@@ -1348,6 +1435,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
         }
         this.trackDrawId(options?.id, handle);
         this.bindCollection(handle, items, data);
+        this.trackContent(handle, data, options?.visibleOf as VisibleOf<unknown> | undefined, clip);
         return handle;
     }
 
@@ -1424,6 +1512,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
      */
     removeDrawHandle(handle: DrawHandle) {
         this.unbindCollection(handle);
+        this.contentSources.delete(handle.id);
         this.renderer.getDrawAPI().removeDrawHandle(handle);
         this.hitTester.remove(handle);
         this.untrackDrawHandle(handle);
@@ -1442,6 +1531,11 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
      */
     clearLayer(layer: number) {
         this.clearCollectionBindings(layer);
+        for (const [id, source] of this.contentSources) {
+            if (source.layer === layer) {
+                this.contentSources.delete(id);
+            }
+        }
         this.renderer.getDrawAPI().clearLayer(layer);
         this.hitTester.clearLayer(layer);
         for (const [id, entry] of this.drawIds) {
@@ -1467,6 +1561,7 @@ export class CanvasTileEngine<TMount = DefaultMount, TImage = DefaultImage> {
      */
     clearAll() {
         this.clearCollectionBindings();
+        this.contentSources.clear();
         this.renderer.getDrawAPI().clearAll();
         // Every static cache (or Skia picture) is orphaned once all callbacks
         // are gone; dropping them releases their memory.

@@ -61,6 +61,7 @@
     },
     "devDependencies": {
         "@canvas-tile-engine/core": "workspace:^",
-        "@canvas-tile-engine/renderer-shared": "workspace:^"
+        "@canvas-tile-engine/renderer-shared": "workspace:^",
+        "jsdom": "^26.1.0"
     }
 }

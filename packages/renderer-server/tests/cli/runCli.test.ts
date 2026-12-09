@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadImage } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EXIT_FAILURE, EXIT_OK, EXIT_USAGE, runCli } from "../../src/cli/runCli";
 
@@ -36,6 +36,19 @@ export function draw(engine) { engine.setCenter({ x: 10, y: 10 }); }
     "bounded.mjs": `
 export const config = { scale: 10, size: { width: 20, height: 20 }, bounds: { minX: 0, maxX: 10, minY: 0, maxY: 10 } };
 export const center = { x: -5, y: -5 };
+`,
+    "sparse.mjs": `
+export const config = { scale: 20, size: { width: 300, height: 200 }, backgroundColor: "transparent" };
+export function draw(engine) {
+    engine.drawRect([
+        { x: 10, y: 4, size: 1, style: { fillStyle: "#ef4444" } },
+        { x: 12, y: 7, size: 1, style: { fillStyle: "#22c55e" } },
+    ], 1);
+}
+`,
+    "grid-only.mjs": `
+export const config = { scale: 10, size: { width: 40, height: 30 } };
+export function draw(engine) { engine.drawGridLines(1, 1, "#000", 0); }
 `,
     "limits.mjs": `export const config = { scale: 40, minScale: 30, maxScale: 50, size: { width: 20, height: 20 } };`,
     "aligned.mjs": `
@@ -310,6 +323,69 @@ describe("cte-render", () => {
         expect(result.code).toBe(EXIT_FAILURE);
         expect(result.stderr).toContain(message);
         expect(result.stdout).toBe("");
+    });
+
+    it("sizes the image to the drawn items with --fit and reports that frame", async () => {
+        const result = await run("sparse.mjs", "--fit", "-o", "fit.png");
+
+        expect(result).toMatchObject({ code: EXIT_OK, stderr: "" });
+        const out = join(dir, "fit.png");
+        expect(await imageSize(out)).toEqual({ width: 60, height: 80 });
+        expect(result.stdout).toBe(
+            [
+                `Wrote ${out} (60x80 px, png)`,
+                "Center (11, 5.5), scale 20 px per unit (limits 10 to 40)",
+                "Visible x 9.5 to 12.5, y 3.5 to 7.5 (item space: integers are cell centers)",
+                "",
+            ].join("\n"),
+        );
+
+        const image = await loadImage(readFileSync(out));
+        const canvas = createCanvas(image.width, image.height);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(image, 0, 0);
+        expect([...ctx.getImageData(10, 10, 1, 1).data]).toEqual([239, 68, 68, 255]);
+        expect([...ctx.getImageData(50, 70, 1, 1).data]).toEqual([34, 197, 94, 255]);
+        expect([...ctx.getImageData(30, 40, 1, 1).data]).toEqual([0, 0, 0, 0]);
+    });
+
+    it("adds --padding around the items and follows --scale and --pixel-ratio", async () => {
+        const result = await run(
+            "sparse.mjs",
+            "--fit",
+            "--padding",
+            "1",
+            "--scale=10",
+            "--pixel-ratio",
+            "2",
+            "-o",
+            "fit-padded.png",
+        );
+
+        expect(result).toMatchObject({ code: EXIT_OK, stderr: "" });
+        expect(await imageSize(join(dir, "fit-padded.png"))).toEqual({ width: 100, height: 120 });
+        expect(result.stdout).toContain("(100x120 px, png)");
+        expect(result.stdout).toContain("Visible x 8.5 to 13.5, y 2.5 to 8.5");
+    });
+
+    it("renders the viewport and says so when --fit finds nothing to frame", async () => {
+        const result = await run("grid-only.mjs", "--fit", "-o", "fit-empty.png");
+
+        expect(result.code).toBe(EXIT_OK);
+        expect(result.stderr).toContain("note: --fit found no items with bounds");
+        expect(await imageSize(join(dir, "fit-empty.png"))).toEqual({ width: 40, height: 30 });
+    });
+
+    it.each([
+        [["--fit", "--center", "1,1"], "--fit sizes the image to the drawn items"],
+        [["--fit", "--size", "10x10"], "--fit sizes the image to the drawn items"],
+        [["--padding", "1"], "--padding only applies with --fit"],
+        [["--fit", "--padding=-1"], "--padding expects a number of world units, 0 or more"],
+    ])("rejects %j", async (flags, message) => {
+        const result = await run("sparse.mjs", ...flags, "-o", "rejected.png");
+
+        expect(result.code).toBe(EXIT_USAGE);
+        expect(result.stderr).toContain(message);
     });
 
     it("prints help and the version", async () => {

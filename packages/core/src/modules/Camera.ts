@@ -272,6 +272,17 @@ export class Camera implements ICamera {
         this.clampToBounds();
     }
 
+    /**
+     * Put the top-left corner at an exact position, clamped to the bounds.
+     * Unlike a `getCenter`/`setCenter` round trip it adds no float error, so
+     * a saved `x`/`y` comes back bit for bit.
+     */
+    setTopLeft(x: number, y: number) {
+        this._x = x;
+        this._y = y;
+        this.clampToBounds();
+    }
+
     adjustForResize(deltaWidthPx: number, deltaHeightPx: number) {
         this._x -= deltaWidthPx / (2 * this._scale);
         this._y -= deltaHeightPx / (2 * this._scale);

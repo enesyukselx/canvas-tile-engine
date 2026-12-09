@@ -22,3 +22,4 @@ export {
     NOWHERE,
     UNBOUNDED,
 } from "./paintedBounds";
+export { exportView, MAX_EXPORT_SIDE_PX, type ExportView } from "./exportView";

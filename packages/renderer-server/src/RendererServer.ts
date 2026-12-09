@@ -172,6 +172,11 @@ export class RendererServer implements IRenderer<ServerMount, Image> {
 
     // ─── Headless output API ───────────────────────
 
+    /** The backing pixel ratio this renderer was created with. */
+    getPixelRatio(): number {
+        return this.pixelRatio;
+    }
+
     /** The underlying `@napi-rs/canvas` canvas. */
     getCanvas(): Canvas {
         return this.canvas;

@@ -1074,10 +1074,52 @@ export class CanvasDraw<
         return cache;
     }
 
-    /** The renderer's current pixel ratio; non-finite or non-positive reads as 1. */
+    /** Pixel ratio of the image export in progress, if any. */
+    private exportRatio: number | undefined;
+
+    /**
+     * Run `paint` as an image export at `ratio` image pixels per CSS pixel.
+     * A static cache holds a bitmap at the screen's ratio, which an export at
+     * a higher one would stretch; while this runs such caches are re-recorded
+     * at `ratio` for the one blit and thrown away, leaving the screen's
+     * bitmaps in place.
+     */
+    withExportPixelRatio<T>(ratio: number, paint: () => T): T {
+        const previous = this.exportRatio;
+        this.exportRatio = ratio;
+        try {
+            return paint();
+        } finally {
+            this.exportRatio = previous;
+        }
+    }
+
+    /** The pixel ratio to record at; non-finite or non-positive reads as 1. */
     private currentPixelRatio(): number {
-        const ratio = this.pixelRatio();
+        const ratio = this.exportRatio ?? this.pixelRatio();
         return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+    }
+
+    /**
+     * A pixel-ratio change (browser zoom, another monitor) re-backs the
+     * visible canvas, so re-record once at the new ratio (and the current
+     * scale) to stay 1:1 with it. A failed re-record keeps the old bitmap and
+     * is not retried until the ratio changes again.
+     */
+    private refreshStaticCache(current: StaticCache<TCanvas>, cacheKey: string): StaticCache<TCanvas> {
+        const ratio = this.currentPixelRatio();
+        if (ratio === current.requestedRatio) {
+            return current;
+        }
+        const next = current.rerecord();
+        if (!next) {
+            current.requestedRatio = ratio;
+            return current;
+        }
+        if (this.staticCaches.get(cacheKey) === current) {
+            this.staticCaches.set(cacheKey, next);
+        }
+        return next;
     }
 
     /**
@@ -1092,25 +1134,21 @@ export class CanvasDraw<
         if (!cache) {
             return null;
         }
-        let current = cache;
+        let screenCache = cache;
 
         return this.register(layer, options, ({ ctx, config, topLeft }) => {
-            // A pixel-ratio change (browser zoom, another monitor) re-backs the
-            // visible canvas, so re-record once at the new ratio (and the
-            // current scale) to stay 1:1 with it. A failed re-record keeps the
-            // old bitmap and is not retried until the ratio changes again.
-            const ratio = this.currentPixelRatio();
-            if (ratio !== current.requestedRatio) {
-                const next = current.rerecord();
-                if (next) {
-                    if (this.staticCaches.get(cacheKey) === current) {
-                        this.staticCaches.set(cacheKey, next);
-                    }
-                    current = next;
-                } else {
-                    current.requestedRatio = ratio;
+            let current = screenCache;
+            if (this.exportRatio !== undefined) {
+                // An export: a sharper one-off bitmap when the screen's is too
+                // coarse (a failed recording falls back to stretching it).
+                if (this.exportRatio > current.pixelRatio) {
+                    current = current.rerecord() ?? current;
                 }
+            } else {
+                current = this.refreshStaticCache(screenCache, cacheKey);
+                screenCache = current;
             }
+
             const cachedCanvas = current.canvas;
             const cachedBounds = current.worldBounds;
             // Physical cache pixels per world unit. Source rects are in the

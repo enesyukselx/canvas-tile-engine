@@ -63,6 +63,22 @@ console.log(center); // { x: 5.5, y: 10.2 }
 :::note Renamed APIs
 :::
 
+#### `getContentBounds(options?)`
+
+Returns the item-space box around every item you registered with the draw calls (`drawRect`, `drawCircle`, `drawImage`, `drawText`, `drawLine`, `drawPath` and the `drawStatic*` variants), or `null` when there is none. Pass it to `fitBounds` to show everything, or to a renderer's `exportCanvas` to save an image of just the drawing.
+
+```typescript
+const content = engine.getContentBounds();
+if (content) {
+    engine.fitBounds(content, { paddingPx: 24 });
+}
+
+// Only the artwork on layers 2 and up, not a board or a hover highlight below it
+const art = engine.getContentBounds({ layers: (layer) => layer >= 2 });
+```
+
+The result follows the registrations live: removed, replaced and cleared draws drop out, items hidden by `visibleOf` are skipped, and a draw's `clip` limits its box. The box is the same estimate as `itemsBounds`: rotation, `origin`, stroke width and screen-pixel sizes (`sizePx`, `fontPx`) are not measured, and text counts as its anchor point. Grid lines, `addDrawFunction` and `onDraw` have no known extent and are left out.
+
 #### `getVisibleBounds()`
 
 Returns the world coordinate bounds of the visible viewport. Values are floored/ceiled to cell boundaries.

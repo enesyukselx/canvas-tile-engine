@@ -41,6 +41,7 @@ describe("useEngineHandle", () => {
         expect(handle.images).toBeUndefined();
         expect(handle.getCenter()).toEqual({ x: 0, y: 0 });
         expect(handle.getScale()).toBe(1);
+        expect(handle.getContentBounds()).toBeNull();
         expect(() => handle.requestRender()).not.toThrow();
 
         // The unified pre-mount behavior: a default snapshot, never undefined.
@@ -171,6 +172,7 @@ describe("useEngineHandle", () => {
         ["render", []],
         ["getCenter", []],
         ["getVisibleBounds", []],
+        ["getContentBounds", [{ layers: () => true }]],
         ["setCenter", [{ x: 1, y: 2 }]],
         ["goCenter", [3, 4, 250, noop]],
         ["getSize", []],

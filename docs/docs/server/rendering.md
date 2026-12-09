@@ -82,6 +82,25 @@ const png = await renderToBuffer({
 });
 ```
 
+## Fit the Image to the Content
+
+With `fit: "content"`, the image is sized to the drawn items instead of `config.size`, and centered on them. Add a transparent background for a cutout:
+
+```ts
+const png = await renderToBuffer({
+    config: { scale: 32, size: { width: 1, height: 1 }, backgroundColor: "transparent" },
+    fit: "content",
+    padding: 0.5, // world units around the items
+    draw: (engine) => {
+        engine.drawRect({ x: 10, y: 4, size: 1, style: { fillStyle: "#ef4444" } }, 1);
+        engine.drawCircle({ x: 12, y: 7, size: 1, style: { fillStyle: "#22c55e" } }, 1);
+    },
+});
+// 3 x 4 cells plus the padding at scale 32: a 128 x 160 px PNG
+```
+
+The area is `engine.getContentBounds()` after `draw` has run, at the engine's scale: `center`, `config.size` and `config.bounds` do not limit it. Rotation, stroke width and screen-pixel sizes are not measured and text counts as its anchor point, so add `padding` when items reach past their box. Grid lines and draw functions have no extent: when nothing else is drawn, the image keeps `config.size`. An image side over 16384 px (after `pixelRatio`) rejects with a `RangeError`.
+
 ## Output Options
 
 | Option       | Default          | Description                                                   |
@@ -90,6 +109,8 @@ const png = await renderToBuffer({
 | `pixelRatio` | `1`              | Physical output scale. Logical `config.size` stays unchanged. |
 | `format`     | `"png"`          | `"png"`, `"jpeg"`, or `"webp"`.                               |
 | `quality`    | -                | `0-100` for JPEG/WebP. Ignored for PNG.                       |
+| `fit`        | -                | `"content"` sizes and centers the image on the drawn items.   |
+| `padding`    | `0`              | World units around the items. Only with `fit: "content"`.     |
 
 ## Low-Level API
 
@@ -210,6 +231,8 @@ The engine starts from the module's `config` and `center`, as the app does, so `
 | `--center <x,y>`         | Moves the camera like `engine.setCenter`: `config.bounds` clamps it, `gridAligned` does not snap it. Write `--center=-3,4` for a negative x. |
 | `--scale <px>`           | Zooms like `engine.setScale`, even outside `minScale`/`maxScale`, with a note.                                    |
 | `--size <WxH>`           | Resizes the viewport in CSS pixels and keeps the center, also for a `responsive` config.                          |
+| `--fit`                  | Sizes the image to the drawn items and centers on them, like `fit: "content"`. Not with `--center` or `--size`.    |
+| `--padding <units>`      | World units around the items. Only with `--fit`.                                                                  |
 | `--pixel-ratio <n>`      | Output pixel ratio. Default `1`.                                                                                  |
 | `--quality <0-100>`      | JPEG/WebP quality.                                                                                                |
 | `--font <file[=family]>` | Registers a font before rendering. Repeatable.                                                                    |
