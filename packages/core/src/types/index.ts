@@ -539,6 +539,11 @@ export interface ICamera {
     setScaleLimits(minScale: number, maxScale: number): void;
     setCenter(center: Coords, viewportWidth: number, viewportHeight: number): void;
     getCenter(viewportWidth: number, viewportHeight: number): Coords;
+    /**
+     * Put the top-left corner (`x`/`y`) at an exact position, clamped to the
+     * bounds. Optional for custom cameras; the engine's own camera has it.
+     */
+    setTopLeft?(x: number, y: number): void;
     getVisibleBounds(viewportWidth: number, viewportHeight: number): Bounds;
     setBounds(bounds: Bounds): void;
     adjustForResize(dw: number, dh: number): void;

@@ -649,4 +649,5 @@ if (bounds) {
   overlay and debug HUD are never exported. `onDraw` is painted only when no
   `layers` filter is given.
 - Cross-origin images without CORS taint the canvas: `exportBlob` rejects.
-- Do not call it from inside a draw callback.
+- Calling it from inside a draw callback / `onDraw` throws. WebGL runs draw
+  functions twice per export (export pass + screen repaint).

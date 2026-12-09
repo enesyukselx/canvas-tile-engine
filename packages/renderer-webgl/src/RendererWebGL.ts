@@ -121,6 +121,8 @@ export class RendererWebGL implements IRenderer {
     private viewport!: ViewportState;
     private layers!: Layer<WebGLDrawContext>;
     private drawAPI!: WebGLDraw;
+    /** True while draw callbacks run; an export from inside one would recurse. */
+    private painting = false;
     private transformer!: CoordinateTransformer;
     private coordinateOverlayRenderer!: CoordinateOverlayRenderer<CanvasRenderingContext2D>;
     private debugOverlay?: DebugOverlay<CanvasRenderingContext2D>;
@@ -600,22 +602,27 @@ export class RendererWebGL implements IRenderer {
         this.overlayCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
         this.overlayCtx.clearRect(0, 0, config.size.width, config.size.height);
 
-        // Draw engine layers (GL primitives + overlay text/draw functions)
-        this.layers.drawAll(
-            {
-                gl: this.glRenderer,
-                ctx: this.overlayCtx,
-                camera: this.camera,
-                transformer: this.transformer,
-                config,
-                topLeft,
-            },
-            layers,
-        );
+        this.painting = true;
+        try {
+            // Draw engine layers (GL primitives + overlay text/draw functions)
+            this.layers.drawAll(
+                {
+                    gl: this.glRenderer,
+                    ctx: this.overlayCtx,
+                    camera: this.camera,
+                    transformer: this.transformer,
+                    config,
+                    topLeft,
+                },
+                layers,
+            );
 
-        // User custom draw callback (optional) — receives the 2D overlay context
-        if (!layers) {
-            this.onDraw?.(this.overlayCtx, topLeft, config, this.drawTransform);
+            // User custom draw callback (optional) — receives the 2D overlay context
+            if (!layers) {
+                this.onDraw?.(this.overlayCtx, topLeft, config, this.drawTransform);
+            }
+        } finally {
+            this.painting = false;
         }
 
         return config;
@@ -646,12 +653,18 @@ export class RendererWebGL implements IRenderer {
      * image would be larger than 16384 px on a side or than this GPU can draw.
      */
     exportCanvas(options: ExportImageOptions = {}): HTMLCanvasElement {
+        if (this.painting) {
+            throw new Error("Canvas Tile Engine: exportCanvas cannot be called from inside a draw callback.");
+        }
+        // Set once the live canvases are resized, so a rejected request costs no repaint.
+        let borrowed = false;
         try {
             return withExportView(this.camera, this.viewport, this.config, options, (frame) => {
                 if (this.gl.isContextLost()) {
                     throw new Error("Canvas Tile Engine: cannot export while the WebGL context is lost.");
                 }
                 const { canvas, ctx } = createExportCanvas(frame);
+                borrowed = true;
                 for (const el of [this.canvas, this.overlayCanvas]) {
                     el.width = canvas.width;
                     el.height = canvas.height;
@@ -671,9 +684,11 @@ export class RendererWebGL implements IRenderer {
                 return canvas;
             });
         } finally {
-            // Back to the on-screen size, and repaint what the export drew over.
-            this.applyCanvasSize();
-            this.render();
+            if (borrowed) {
+                // Back to the on-screen size, and repaint what the export drew over.
+                this.applyCanvasSize();
+                this.render();
+            }
         }
     }
 

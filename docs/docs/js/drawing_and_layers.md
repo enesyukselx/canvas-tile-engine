@@ -1112,5 +1112,7 @@ Notes:
 - `onDraw` is not on a layer: it is painted without a `layers` filter and skipped with one.
 - An image side may not exceed 16384 px (after `pixelRatio`); a larger request throws a `RangeError`. With `RendererWebGL` the GPU's own limit can be lower, which also throws.
 - Images drawn from another origin without CORS taint the canvas, and the browser then refuses `exportBlob`. Load them with `crossOrigin` set.
-- `RendererWebGL` repaints its own canvases at the export size and back within the same task, so nothing flickers, but call it outside a draw callback.
+- `drawStatic*` content is re-rendered at the export's `pixelRatio` when that is higher than the screen's, so it stays sharp.
+- `RendererWebGL` repaints its own canvases at the export size and back within the same task, so nothing flickers. Draw functions therefore run twice per export.
+- Calling an export from inside a draw callback or `onDraw` throws.
 - On the server, use `renderToBuffer({ fit: "content" })` instead. See [Server Rendering](../server/rendering.md#fit-the-image-to-the-content).

@@ -212,6 +212,24 @@ describe("RendererWebGL.exportCanvas", () => {
         expect(dropped).toHaveBeenCalledTimes(2);
     });
 
+    it("refuses to run from inside a draw callback instead of recursing", () => {
+        const { engine, renderer } = setup();
+        let error: unknown;
+        engine.addDrawFunction(() => {
+            try {
+                renderer.exportCanvas();
+            } catch (caught) {
+                error = caught;
+            }
+        }, 5);
+
+        engine.render();
+
+        expect(String(error)).toMatch(/cannot be called from inside a draw callback/);
+        engine.clearLayer(5);
+        expect(() => renderer.exportCanvas()).not.toThrow();
+    });
+
     it("leaves the camera and the viewport exactly as they were", () => {
         const { engine, renderer } = setup();
         const before = { center: engine.getCenter(), size: engine.getSize(), visible: engine.getVisibleBounds() };
@@ -262,6 +280,8 @@ describe("RendererWebGL.exportCanvas", () => {
 
         expect(() => renderer.exportCanvas({ pixelRatio: 0 })).toThrow(RangeError);
         expect(() => renderer.exportCanvas({ bounds: { ...CONTENT, maxX: 2000 } })).toThrow(/over the 16384 px limit/);
+        // A request rejected up front never touched the canvases: no repaint.
+        expect(gpu.frames).toHaveLength(0);
         gpu.lost = true;
         expect(() => renderer.exportCanvas()).toThrow("WebGL context is lost");
     });

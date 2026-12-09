@@ -79,6 +79,8 @@ export class RendererCanvas implements IRenderer {
     private viewport!: ViewportState;
     private layers!: Layer<DrawContext<BrowserContext2D>>;
     private drawAPI!: BrowserCanvasDraw;
+    /** True while draw callbacks run; an export from inside one would recurse. */
+    private painting = false;
     private transformer!: CoordinateTransformer;
     private coordinateOverlayRenderer!: CoordinateOverlayRenderer<CanvasRenderingContext2D>;
     private debugOverlay?: DebugOverlay<CanvasRenderingContext2D>;
@@ -525,21 +527,26 @@ export class RendererCanvas implements IRenderer {
         ctx.fillStyle = config.backgroundColor;
         ctx.fillRect(0, 0, config.size.width, config.size.height);
 
-        // Draw engine layers
-        this.layers.drawAll(
-            {
-                ctx,
-                camera: this.camera,
-                transformer: this.transformer,
-                config,
-                topLeft,
-            },
-            layers,
-        );
+        this.painting = true;
+        try {
+            // Draw engine layers
+            this.layers.drawAll(
+                {
+                    ctx,
+                    camera: this.camera,
+                    transformer: this.transformer,
+                    config,
+                    topLeft,
+                },
+                layers,
+            );
 
-        // User custom draw callback (optional)
-        if (!layers) {
-            this.onDraw?.(ctx, topLeft, config, this.drawTransform);
+            // User custom draw callback (optional)
+            if (!layers) {
+                this.onDraw?.(ctx, topLeft, config, this.drawTransform);
+            }
+        } finally {
+            this.painting = false;
         }
 
         return config;
@@ -564,9 +571,15 @@ export class RendererCanvas implements IRenderer {
      * image would be larger than 16384 px on a side.
      */
     exportCanvas(options: ExportImageOptions = {}): HTMLCanvasElement {
+        if (this.painting) {
+            throw new Error("Canvas Tile Engine: exportCanvas cannot be called from inside a draw callback.");
+        }
         return withExportView(this.camera, this.viewport, this.config, options, (frame) => {
             const { canvas, ctx } = createExportCanvas(frame);
-            this.paintScene(ctx, frame.backgroundColor, options.layers);
+            // Static caches are re-recorded at the export's ratio, not stretched.
+            this.drawAPI.withExportPixelRatio(frame.pixelRatio, () =>
+                this.paintScene(ctx, frame.backgroundColor, options.layers),
+            );
             return canvas;
         });
     }

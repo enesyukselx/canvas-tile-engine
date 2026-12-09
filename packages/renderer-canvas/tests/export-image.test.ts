@@ -182,6 +182,49 @@ describe("RendererCanvas.exportCanvas", () => {
         expect(engine.getCenter()).toEqual({ x: 7, y: 4.5 });
     });
 
+    it("puts the camera back bit for bit, whatever the float math of the view", () => {
+        // A getCenter/setCenter round trip lands one float step off for about
+        // one view in five, so walk enough of them (deterministically) to hit some.
+        let seed = 7;
+        const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 60; i++) {
+            const size = { width: 50 + Math.floor(random() * 900), height: 50 + Math.floor(random() * 900) };
+            const { engine, renderer } = setup({ scale: 1 + random() * 40, minScale: 0.1, maxScale: 100, size });
+            engine.setCenter({ x: (random() - 0.5) * 900, y: (random() - 0.5) * 900 });
+            // A zoom gesture leaves the camera where setCenter never would.
+            engine.zoomIn(1 + random());
+            // onDraw is handed the raw camera position of the frame.
+            const positions: unknown[] = [];
+            engine.onDraw = (_ctx, topLeft) => void positions.push({ ...topLeft });
+            engine.render();
+
+            renderer.exportCanvas({ bounds: CONTENT, padding: 0.3, layers: () => true });
+            engine.render();
+
+            expect(positions).toHaveLength(2);
+            expect(positions[1]).toStrictEqual(positions[0]);
+        }
+    });
+
+    it("refuses to run from inside a draw callback instead of recursing", () => {
+        const { engine, renderer } = setup();
+        let error: unknown;
+        engine.addDrawFunction(() => {
+            try {
+                renderer.exportCanvas();
+            } catch (caught) {
+                error = caught;
+            }
+        }, 5);
+
+        engine.render();
+
+        expect(String(error)).toMatch(/cannot be called from inside a draw callback/);
+        // The guard is lifted once the frame is done.
+        engine.clearLayer(5);
+        expect(() => renderer.exportCanvas()).not.toThrow();
+    });
+
     it("restores the view when painting throws", () => {
         const { engine, renderer } = setup();
         const center = engine.getCenter();

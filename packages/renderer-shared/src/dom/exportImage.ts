@@ -46,6 +46,9 @@ export function withExportView<T>(
     }
 
     const view = exportView(options.bounds, camera.scale, options.padding, pixelRatio);
+    // Saved as the raw position: a getCenter/setCenter round trip can come
+    // back one float step off, and the view must be left exactly as it was.
+    const { x, y } = camera;
     const center = camera.getCenter(size.width, size.height);
     try {
         viewport.setSize(view.width, view.height);
@@ -56,7 +59,11 @@ export function withExportView<T>(
     } finally {
         viewport.setSize(size.width, size.height);
         camera.setBounds(config.get().bounds);
-        camera.setCenter(center, size.width, size.height);
+        if (camera.setTopLeft) {
+            camera.setTopLeft(x, y);
+        } else {
+            camera.setCenter(center, size.width, size.height);
+        }
     }
 }
 
