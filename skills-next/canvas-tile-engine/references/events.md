@@ -267,6 +267,10 @@ engine.onMouseLeave = stop;
 
 Works on touch too: a finger move reports `onHover` while `hover` is on.
 
+This fits boards where a cell is an item with its own data. For a pixel-art
+canvas keep ONE bitmap instead and paint into it:
+[recipes.md](recipes.md#3-pixel-painter-react).
+
 ## Pattern: drag-to-select (marquee)
 
 With `drag: false` while the tool is active, collect the press and release

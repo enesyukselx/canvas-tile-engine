@@ -383,6 +383,7 @@ engine.render();
 ```
 
 `drawStaticImage` copies the pixels once: use `drawImage` for a bitmap you edit.
+Full editor (strokes, hover, export): [recipes.md](recipes.md#3-pixel-painter-react).
 
 ### Line and Path
 
@@ -662,6 +663,11 @@ if (bounds) {
 - Size = area x current scale x `pixelRatio`; raise `pixelRatio` for more
   resolution instead of zooming. A side over 16384 px throws `RangeError`
   (WebGL also throws when the GPU limit is lower).
+- Pixel art, exact pixels: `pixelRatio: n / engine.getScale()` gives `n`
+  image px per cell at any zoom (`n = 1`: a 32x32 board is a 32x32 PNG).
+  Needs `imageSmoothing: false` and `RendererCanvas`; `RendererWebGL`
+  antialiases edges, so its export is not pixel-exact. Worked example:
+  [recipes.md](recipes.md#3-pixel-painter-react).
 - The view is untouched: no camera move, no resize, no callbacks. Coordinate
   overlay and debug HUD are never exported. `onDraw` is painted only when no
   `layers` filter is given.

@@ -181,10 +181,12 @@ It has no drag/zoom flags, so it is click-only.
 
 ## 3. Pixel painter (React)
 
-Stable cell items, colors in a ref read by `styleOf`/`visibleOf`,
-`engine.render()` per painted cell (no React render, no re-registration),
-paint/pan modes via `setEventHandlers`, a hover outline, and a zoom slider
-bounded by the live limits.
+The drawing is ONE bitmap (a 32x32 `<canvas>`, one canvas pixel per cell)
+drawn as a single image with `imageSmoothing: false` - not one rect per
+pixel. Painting writes into the bitmap and calls `engine.render()` (no React
+render, no re-registration). Also: paint/pan modes via `setEventHandlers`, a
+hover outline, a zoom slider bounded by the live limits, and a PNG export
+that is pixel-exact at any zoom.
 
 ```tsx
 import { useEffect, useRef, useState } from "react";
@@ -193,9 +195,9 @@ import {
     gridToSize,
     useCanvasTileEngine,
     type Coords,
+    type ImageItem,
     type onHoverCallback,
     type onMouseDownCallback,
-    type Rect,
 } from "@canvas-tile-engine/react";
 import { RendererCanvas } from "@canvas-tile-engine/renderer-canvas";
 
@@ -205,21 +207,29 @@ const ROWS = 32;
 const { center: boardCenter, ...board } = gridToSize({ columns: COLS, rows: ROWS, cellSize: 16 });
 const BOARD_AREA = { minX: -0.5, maxX: COLS - 0.5, minY: -0.5, maxY: ROWS - 0.5 }; // item space
 const inBoard = (c: Coords) => c.x >= 0 && c.x < COLS && c.y >= 0 && c.y < ROWS;
-
-// Geometry: one item per cell, built once, never re-registered.
-const CELLS: Rect[] = [];
-for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) CELLS.push({ x, y, size: 1 });
+const ART = 1; // the artwork's layer; the export keeps only this one
 
 type Mode = "paint" | "pan";
 
 export function PixelPainter() {
     const engine = useCanvasTileEngine();
+    const [renderer] = useState(() => new RendererCanvas()); // kept: export lives on the renderer
     const [color, setColor] = useState("#38bdf8");
     const [mode, setMode] = useState<Mode>("paint");
     const [zoom, setZoom] = useState({ scale: board.scale, min: board.scale, max: board.scale });
 
-    const pixels = useRef<(string | undefined)[]>([]); // index y * COLS + x
-    const pressed = useRef(false);
+    // The document: never added to the page, the engine reads it every frame.
+    const [bitmap] = useState(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = COLS;
+        canvas.height = ROWS;
+        return canvas;
+    });
+    // Stable item (a new identity would re-register). size = the longer side;
+    // the image keeps its own aspect ratio inside that box.
+    const [art] = useState<ImageItem>(() => ({ ...boardCenter, size: Math.max(COLS, ROWS), img: bitmap }));
+
+    const last = useRef<Coords | null>(null); // last painted cell while pressed
     const hoverKey = useRef(""); // last outlined cell
 
     // Live limits exist only after mount (before it getConfig() is placeholders).
@@ -229,41 +239,62 @@ export function PixelPainter() {
         setZoom({ scale: engine.getScale(), min: minScale, max: maxScale });
     }, [engine, engine.instance]);
 
-    // Each helper reports whether it changed anything; callers render once.
-    const paintAt = (c: Coords) => {
-        const i = c.y * COLS + c.x;
-        if (!inBoard(c) || pixels.current[i] === color) return false;
-        pixels.current[i] = color; // eraser: store undefined
-        return true;
+    const paintTo = (c: Coords) => {
+        const ctx = bitmap.getContext("2d")!;
+        const from = last.current ?? c;
+        // A fast pointer skips cells between two events: fill the cells in between.
+        const steps = Math.max(Math.abs(c.x - from.x), Math.abs(c.y - from.y));
+        ctx.fillStyle = color;
+        for (let i = 0; i <= steps; i++) {
+            const t = steps === 0 ? 0 : i / steps;
+            const x = Math.round(from.x + (c.x - from.x) * t);
+            const y = Math.round(from.y + (c.y - from.y) * t);
+            ctx.fillRect(x, y, 1, 1); // eraser: ctx.clearRect(x, y, 1, 1); off-board writes are ignored
+        }
+        last.current = c;
     };
     const outline = (c: Coords | null) => {
         const key = c && inBoard(c) ? `${c.x},${c.y}` : "";
-        if (key === hoverKey.current) return false;
+        if (key === hoverKey.current) return;
         hoverKey.current = key;
         engine.drawRect(
             c && key ? { x: c.x, y: c.y, size: 1, style: { strokeStyle: "#0f172a", lineWidthPx: 2 } } : [],
             10,
             { id: "hover", hitTest: false }, // same id replaces the previous outline
         );
-        return true;
     };
 
     const onMouseDown: onMouseDownCallback = (c) => {
         if (mode !== "paint") return; // down/up fire in pan mode too (no flag gates them)
-        pressed.current = true;
-        if (paintAt(c.snapped)) engine.render();
+        paintTo(c.snapped);
+        engine.render();
     };
     const onHover: onHoverCallback = (c) => {
-        const moved = outline(c.snapped);
-        const painted = pressed.current && paintAt(c.snapped);
-        if (moved || painted) engine.render();
+        outline(c.snapped);
+        if (last.current) paintTo(c.snapped);
+        engine.requestRender(); // one repaint per frame, however many moves arrive
     };
 
     const switchMode = (next: Mode) => {
         setMode(next);
-        pressed.current = false;
+        last.current = null;
         // paint: drag off so a press paints instead of panning; pan: drag on
         engine.setEventHandlers(next === "paint" ? { drag: false, hover: true } : { drag: true });
+    };
+
+    // `factor` image pixels per cell, whatever the zoom on screen is.
+    const exportPng = async (factor: number) => {
+        const blob = await renderer.exportBlob({
+            bounds: BOARD_AREA,
+            layers: (layer) => layer === ART, // no grid, no hover outline
+            backgroundColor: "transparent",
+            pixelRatio: factor / engine.getScale(),
+        });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `art@${factor}x.png`;
+        link.click();
+        URL.revokeObjectURL(link.href);
     };
 
     return (
@@ -279,37 +310,34 @@ export function PixelPainter() {
                     value={zoom.scale}
                     onChange={(e) => engine.setScale(Number(e.target.value))}
                 />
+                <button onClick={() => void exportPng(1)}>PNG</button>
+                <button onClick={() => void exportPng(8)}>PNG 8x</button>
             </div>
             <CanvasTileEngine
                 engine={engine}
-                renderer={new RendererCanvas()}
+                renderer={renderer}
                 center={boardCenter}
                 config={{
                     ...board,
                     minScale: 8,
                     maxScale: 64,
                     backgroundColor: "#f8fafc",
+                    imageSmoothing: false, // hard-edged pixels at every zoom (core >= 0.13)
                     bounds: { minX: 0, maxX: COLS, minY: 0, maxY: ROWS }, // corner space: cells 0..31
                     eventHandlers: { drag: false, hover: true, zoom: true }, // starts in paint mode
                 }}
                 onMouseDown={onMouseDown}
                 onHover={onHover}
                 onMouseUp={() => {
-                    pressed.current = false;
+                    last.current = null;
                 }}
                 onMouseLeave={() => {
-                    pressed.current = false;
-                    if (outline(null)) engine.render();
+                    outline(null);
+                    engine.requestRender();
                 }}
                 onZoom={(scale) => setZoom((z) => ({ ...z, scale }))}
             >
-                <CanvasTileEngine.Rect
-                    items={CELLS}
-                    layer={1}
-                    hitTest={false}
-                    visibleOf={(c) => pixels.current[c.y * COLS + c.x] !== undefined} // skip blanks
-                    styleOf={(c) => ({ fillStyle: pixels.current[c.y * COLS + c.x] })}
-                />
+                <CanvasTileEngine.Image items={art} layer={ART} hitTest={false} />
                 <CanvasTileEngine.GridLines cellSize={1} strokeStyle="#e2e8f0" layer={2} clip={BOARD_AREA} />
             </CanvasTileEngine>
         </div>
@@ -317,13 +345,23 @@ export function PixelPainter() {
 }
 ```
 
-Why this shape: a new items array per stroke would re-register and rebuild
-the spatial index for 1024 cells on every pointer move; React state for
-`pressed`/hover would re-render per move. `hover: true` + `drag: false` is
-what makes `onHover` fire while the button is held
-([events.md](events.md#flags-and-the-callbacks-they-gate)). `clip` (core >= 0.12) keeps the grid lines on the
-board when zoomed out; with `minScale` 8 the 256 px board is smaller than
-the canvas, and `bounds` centers it.
+Why this shape: one image costs the same to draw at 32x32 and at 512x512,
+while one rect per pixel grows with the canvas (and its spatial index is
+rebuilt whenever the items change); the bitmap is also the file format, so
+import is `ctx.drawImage(await createImageBitmap(file), 0, 0)` and flood fill
+reads `getImageData`. React
+state for the press or the hover would re-render per move. `hover: true` +
+`drag: false` is what makes `onHover` fire while the button is held
+([events.md](events.md#flags-and-the-callbacks-they-gate)); the stroke ends
+in `onMouseUp`, which also fires when the button is released outside the
+canvas, so leaving and re-entering continues the same stroke. `clip`
+(core >= 0.12) keeps the grid lines on the board when zoomed out; with
+`minScale` 8 the 256 px board is smaller than the canvas, and `bounds`
+centers it. Use `RendererCanvas`: `RendererWebGL` needs
+`renderer.invalidateTexture(bitmap)` after every edit and its export is not
+pixel-exact ([drawing.md](drawing.md#export-an-image-png-of-the-drawing)).
+For 1 px per cell `bitmap.toBlob(...)` gives the same file without the
+engine; the renderer export is for upscaled or multi-layer output.
 
 ## 4. Fixed game board with clicks (vanilla)
 

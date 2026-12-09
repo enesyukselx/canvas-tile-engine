@@ -18,7 +18,7 @@ package owns the camera, coordinate transforms, gestures, layers, culling,
 hit testing, sprites, and the draw API. Renderer packages decide where pixels
 go: HTML Canvas2D, WebGL, React Native Skia, or a headless Node.js image.
 
-This skill describes `@canvas-tile-engine/core@0.12.x` and the packages
+This skill describes `@canvas-tile-engine/core@0.13.x` and the packages
 released with it. Check the project's installed version first (its
 `package.json`); features marked `core >= 0.12` or `core >= 0.11` need at
 least that version. Do not invent API from memory: everything public is in
@@ -266,7 +266,8 @@ limits: [server](references/server.md#preview-a-scene-from-the-command-line).
 | Shapes, text, images, lines, paths | [drawing: Primitives](references/drawing.md#primitives) |
 | Confine a layer to a region | [drawing: Clipping](references/drawing.md#clipping-a-registration) |
 | HUD, legend, labels pinned to the screen | [drawing: Screen-fixed overlays](references/drawing.md#screen-fixed-overlays-hud-legend-labels-pinned-to-the-viewport) |
-| Paint tool | [events: click-drag painting](references/events.md#pattern-click-drag-painting), [recipes: pixel painter](references/recipes.md#3-pixel-painter-react) |
+| Paint tool on a board of items | [events: click-drag painting](references/events.md#pattern-click-drag-painting) |
+| Pixel-art editor (one bitmap, sharp pixels, exact PNG) | [recipes: pixel painter](references/recipes.md#3-pixel-painter-react), [drawing: Image](references/drawing.md#image) |
 | Minimap | [recipes: minimap](references/recipes.md#2-main-map--synced-minimap-react) |
 | 50k+ items, heatmaps | [performance](references/performance.md), [recipes: heatmap](references/recipes.md#9-heavy-heatmap-on-webgl-vanilla) |
 | Spritesheet animation | [sprites](references/sprites.md) |

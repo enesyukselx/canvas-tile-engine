@@ -266,7 +266,8 @@ limits: [server](references/server.md#preview-a-scene-from-the-command-line).
 | Shapes, text, images, lines, paths | [drawing: Primitives](references/drawing.md#primitives) |
 | Confine a layer to a region | [drawing: Clipping](references/drawing.md#clipping-a-registration) |
 | HUD, legend, labels pinned to the screen | [drawing: Screen-fixed overlays](references/drawing.md#screen-fixed-overlays-hud-legend-labels-pinned-to-the-viewport) |
-| Paint tool | [events: click-drag painting](references/events.md#pattern-click-drag-painting), [recipes: pixel painter](references/recipes.md#3-pixel-painter-react) |
+| Paint tool on a board of items | [events: click-drag painting](references/events.md#pattern-click-drag-painting) |
+| Pixel-art editor (one bitmap, sharp pixels, exact PNG) | [recipes: pixel painter](references/recipes.md#3-pixel-painter-react), [drawing: Image](references/drawing.md#image) |
 | Minimap | [recipes: minimap](references/recipes.md#2-main-map--synced-minimap-react) |
 | 50k+ items, heatmaps | [performance](references/performance.md), [recipes: heatmap](references/recipes.md#9-heavy-heatmap-on-webgl-vanilla) |
 | Spritesheet animation | [sprites](references/sprites.md) |
