@@ -601,7 +601,10 @@ export class RendererWebGL implements IRenderer {
         // ── Overlay surface: reset transform (cleared each frame) ──
         this.glRenderer.setImageSmoothing(config.imageSmoothing);
         this.overlayCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-        this.overlayCtx.imageSmoothingEnabled = config.imageSmoothing;
+        // Written only to turn smoothing off; the default leaves the context alone.
+        if (!config.imageSmoothing) {
+            this.overlayCtx.imageSmoothingEnabled = false;
+        }
         this.overlayCtx.clearRect(0, 0, config.size.width, config.size.height);
 
         this.painting = true;

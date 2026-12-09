@@ -49,6 +49,7 @@ export type {
     PathStyle,
     PathCommand,
     ImageItem,
+    ImageSource,
     DrawHandle,
 } from "./types";
 export type { EngineHandle } from "./hooks/useCanvasTileEngine";

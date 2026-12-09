@@ -414,7 +414,7 @@ describe("image opacity", () => {
         expect(alphas).toEqual([0.5, 1, 0.25]);
     });
 
-    it("samples images with nearest neighbour when smoothing is off", () => {
+    it("samples images linearly by default and with nearest neighbour when smoothing is off", () => {
         const { draw, render } = setup();
         const { canvas, ops } = makeCanvas();
         draw.drawImage([{ x: 1, y: 1, img: fakeImage }], 1);
@@ -424,7 +424,7 @@ describe("image opacity", () => {
         render(canvas);
 
         const images = ops.filter((o) => o.op === "image");
-        expect(images.map((o) => (o as { filter?: number }).filter)).toEqual([undefined, FilterMode.Nearest]);
+        expect(images.map((o) => (o as { filter?: number }).filter)).toEqual([FilterMode.Linear, FilterMode.Nearest]);
         expect((images[1] as { mipmap?: number }).mipmap).toBe(MipmapMode.None);
     });
 

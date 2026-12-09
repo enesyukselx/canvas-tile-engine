@@ -1023,7 +1023,9 @@ export class CanvasDraw<
             return null;
         }
 
-        offscreen.ctx.imageSmoothingEnabled = this.imageSmoothing;
+        if (!this.imageSmoothing) {
+            offscreen.ctx.imageSmoothingEnabled = false;
+        }
 
         // Items below paint in CSS px, as on the visible canvas under its
         // pixel-ratio transform; this maps them onto the physical bitmap.

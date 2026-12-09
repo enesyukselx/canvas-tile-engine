@@ -162,7 +162,8 @@ describe("browser static cache pixel ratio", () => {
         draw.drawStaticRect([rect], "pixelated");
 
         const [smooth, pixelated] = FakeOffscreenCanvas.created;
-        expect(smooth.ctx.imageSmoothingEnabled).toBe(true);
+        // A fresh context smooths already, so only "off" is ever written.
+        expect(smooth.ctx.imageSmoothingEnabled).not.toBe(false);
         expect(pixelated.ctx.imageSmoothingEnabled).toBe(false);
     });
 

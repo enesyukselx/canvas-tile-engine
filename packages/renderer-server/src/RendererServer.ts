@@ -124,7 +124,10 @@ export class RendererServer implements IRenderer<ServerMount, Image> {
 
         this.applyTransform();
 
-        this.ctx.imageSmoothingEnabled = config.imageSmoothing;
+        // Written only to turn smoothing off; the default leaves the context alone.
+        if (!config.imageSmoothing) {
+            this.ctx.imageSmoothingEnabled = false;
+        }
         this.drawAPI.imageSmoothing = config.imageSmoothing;
 
         // Clear + background

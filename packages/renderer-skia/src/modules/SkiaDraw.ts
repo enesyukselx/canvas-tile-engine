@@ -158,8 +158,8 @@ export class SkiaDraw {
     private strokePaint: SkPaint;
     private imagePaint: SkPaint;
     /**
-     * `config.imageSmoothing`, kept current by the renderer. False draws
-     * images with nearest-neighbour sampling (hard pixel edges).
+     * `config.imageSmoothing`, kept current by the renderer: linear filtering
+     * when true, nearest-neighbour sampling (hard pixel edges) when false.
      */
     imageSmoothing = true;
     private fontCache = new Map<string, SkFont>();
@@ -778,11 +778,10 @@ export class SkiaDraw {
         if (opacity !== 1) {
             this.imagePaint.setAlphaf(opacity);
         }
-        if (this.imageSmoothing) {
-            canvas.drawImageRect(img, src, dest, this.imagePaint);
-        } else {
-            canvas.drawImageRectOptions(img, src, dest, FilterMode.Nearest, MipmapMode.None, this.imagePaint);
-        }
+        // Always explicit: Skia's plain drawImageRect samples nearest
+        // neighbour, which would make the smooth default pixelated here.
+        const filter = this.imageSmoothing ? FilterMode.Linear : FilterMode.Nearest;
+        canvas.drawImageRectOptions(img, src, dest, filter, MipmapMode.None, this.imagePaint);
         if (opacity !== 1) {
             this.imagePaint.setAlphaf(1);
         }

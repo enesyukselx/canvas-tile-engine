@@ -565,7 +565,7 @@ engine.drawImage(
 
 #### Pixel Art and Your Own Bitmaps
 
-By default an image drawn larger than its pixels is smoothed, which blurs pixel art and retro tiles. Set `imageSmoothing: false` in the config to keep every source pixel a hard-edged square at any zoom, like CSS `image-rendering: pixelated`. It applies to every image the engine draws, in every renderer.
+By default an image drawn larger than its pixels is smoothed, which blurs pixel art and retro tiles. Set `imageSmoothing: false` in the config to keep every source pixel a hard-edged square at any zoom, like CSS `image-rendering: pixelated`. It applies to every image the engine draws, in every renderer. With `RendererCanvas`, `drawStaticRect` and `drawStaticCircle` are scaled the same way while zoomed, so round shapes get stepped edges.
 
 ```typescript
 const engine = new CanvasTileEngine(wrapper, { scale: 16, size, imageSmoothing: false }, renderer);

@@ -523,8 +523,12 @@ export class RendererCanvas implements IRenderer {
         const config = { ...this.config.get(), size: { ...size }, scale: this.camera.scale, backgroundColor };
         const topLeft: Coords = { x: this.camera.x, y: this.camera.y };
 
-        // A resized canvas forgets the flag, so it is set every frame.
-        ctx.imageSmoothingEnabled = config.imageSmoothing;
+        // Written only to turn smoothing off (every frame: a resized canvas
+        // forgets it). The default leaves the context alone, so an app that
+        // manages the flag itself keeps working.
+        if (!config.imageSmoothing) {
+            ctx.imageSmoothingEnabled = false;
+        }
         this.drawAPI.imageSmoothing = config.imageSmoothing;
 
         // Clear background

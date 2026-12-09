@@ -15,3 +15,5 @@ Draw pixel art sharp, and draw your own bitmaps.
 const engine = new CanvasTileEngine(wrapper, { scale: 16, size, imageSmoothing: false }, renderer);
 engine.drawImage({ x: 31.5, y: 31.5, size: 64, img: bitmapCanvas }, 1);
 ```
+
+React Native: images were sampled with nearest neighbour before, whatever their size. They now follow the setting like the other renderers, so an enlarged image is smooth by default. Set `imageSmoothing: false` to keep the previous look.
