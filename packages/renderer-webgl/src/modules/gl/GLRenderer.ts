@@ -1023,6 +1023,34 @@ export class GLRenderer {
         }
     }
 
+    /** Whether image textures are sampled smoothly (LINEAR) or with hard pixel edges (NEAREST). */
+    private imageSmoothing = true;
+
+    /**
+     * Switch every image texture, live and future, between smooth and
+     * hard-edged sampling. Call it between frames, before anything is drawn.
+     * Cheap to call every frame: it only touches the GPU when the value changes.
+     */
+    setImageSmoothing(enabled: boolean) {
+        if (enabled === this.imageSmoothing) {
+            return;
+        }
+        this.imageSmoothing = enabled;
+        const gl = this.gl;
+        for (const entry of this.liveTextures) {
+            gl.bindTexture(gl.TEXTURE_2D, entry.texture);
+            this.applyImageFilter();
+        }
+    }
+
+    /** Set the sampling filter of the bound image texture. */
+    private applyImageFilter() {
+        const gl = this.gl;
+        const filter = this.imageSmoothing ? gl.LINEAR : gl.NEAREST;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    }
+
     /**
      * Get (or lazily upload) a texture for an image source. Returns null if the
      * source has no dimensions yet (e.g. an image that has not loaded) or if it
@@ -1069,8 +1097,7 @@ export class GLRenderer {
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        this.applyImageFilter();
         if (!this.uploadTexture(source)) {
             gl.deleteTexture(texture);
             return null;

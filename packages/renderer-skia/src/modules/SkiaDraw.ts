@@ -52,6 +52,8 @@ import {
     Skia,
     TileMode,
     type InputRRect,
+    FilterMode,
+    MipmapMode,
     type SkCanvas,
     type SkColor,
     type SkFont,
@@ -155,6 +157,11 @@ export class SkiaDraw {
     private fillPaint: SkPaint;
     private strokePaint: SkPaint;
     private imagePaint: SkPaint;
+    /**
+     * `config.imageSmoothing`, kept current by the renderer. False draws
+     * images with nearest-neighbour sampling (hard pixel edges).
+     */
+    imageSmoothing = true;
     private fontCache = new Map<string, SkFont>();
     private textLayoutCache = new LruCache<string, TextLayout>(TEXT_BOUNDS_CACHE_LIMIT);
     private colorCache = new LruCache<string, SkColor>(COLOR_CACHE_LIMIT);
@@ -771,7 +778,11 @@ export class SkiaDraw {
         if (opacity !== 1) {
             this.imagePaint.setAlphaf(opacity);
         }
-        canvas.drawImageRect(img, src, dest, this.imagePaint);
+        if (this.imageSmoothing) {
+            canvas.drawImageRect(img, src, dest, this.imagePaint);
+        } else {
+            canvas.drawImageRectOptions(img, src, dest, FilterMode.Nearest, MipmapMode.None, this.imagePaint);
+        }
         if (opacity !== 1) {
             this.imagePaint.setAlphaf(1);
         }

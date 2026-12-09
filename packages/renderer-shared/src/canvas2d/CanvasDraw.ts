@@ -8,6 +8,7 @@ import {
     ICamera,
     IDrawAPI,
     ImageItem,
+    ImageSource,
     Line,
     PathItem,
     Rect,
@@ -665,7 +666,7 @@ export class CanvasDraw<
      */
     private blitImage(
         ctx: TContext,
-        img: TImage,
+        source: ImageSource<TImage>,
         sprite: SpriteRect | undefined,
         dx: number,
         dy: number,
@@ -673,6 +674,9 @@ export class CanvasDraw<
         dh: number,
         opacity: number = 1,
     ) {
+        // ImageSource only widens TImage to what the same platform's context
+        // draws (a browser canvas or ImageBitmap next to HTMLImageElement).
+        const img = source as TImage;
         if (opacity !== 1) {
             ctx.globalAlpha = opacity;
         }
@@ -1019,6 +1023,8 @@ export class CanvasDraw<
             return null;
         }
 
+        offscreen.ctx.imageSmoothingEnabled = this.imageSmoothing;
+
         // Items below paint in CSS px, as on the visible canvas under its
         // pixel-ratio transform; this maps them onto the physical bitmap.
         if (pixelRatio !== 1) {
@@ -1073,6 +1079,13 @@ export class CanvasDraw<
         }
         return cache;
     }
+
+    /**
+     * `config.imageSmoothing`, kept current by the renderer. The visible
+     * context gets the flag from the renderer each frame; this copy is for
+     * the static caches, which are recorded on contexts of their own.
+     */
+    imageSmoothing = true;
 
     /** Pixel ratio of the image export in progress, if any. */
     private exportRatio: number | undefined;

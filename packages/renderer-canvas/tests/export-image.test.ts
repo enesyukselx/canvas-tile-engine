@@ -285,6 +285,16 @@ describe("RendererCanvas.exportCanvas", () => {
         expect(onDraw).not.toHaveBeenCalled();
     });
 
+    it("carries config.imageSmoothing onto the live and the exported context", () => {
+        const smooth = setup();
+        expect(contextOf(smooth.live).imageSmoothingEnabled).toBe(true);
+        expect(contextOf(smooth.renderer.exportCanvas()).imageSmoothingEnabled).toBe(true);
+
+        const pixelated = setup({ ...CONFIG, imageSmoothing: false });
+        expect(contextOf(pixelated.live).imageSmoothingEnabled).toBe(false);
+        expect(contextOf(pixelated.renderer.exportCanvas({ bounds: CONTENT })).imageSmoothingEnabled).toBe(false);
+    });
+
     it("rejects invalid options and oversized images before painting", () => {
         const { renderer } = setup();
 

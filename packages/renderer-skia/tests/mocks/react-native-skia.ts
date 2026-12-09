@@ -141,6 +141,9 @@ export function makeRecordingCanvas() {
         drawImageRect(img: unknown, src: unknown, dest: unknown, paint: MockPaint) {
             ops.push({ op: "image", img, src, dest, alpha: paint.alphaf });
         },
+        drawImageRectOptions(img: unknown, src: unknown, dest: unknown, fm: number, mm: number, paint: MockPaint) {
+            ops.push({ op: "image", img, src, dest, alpha: paint.alphaf, filter: fm, mipmap: mm });
+        },
         drawPicture(picture: MockPicture) {
             ops.push({ op: "picture", picture });
         },
@@ -148,6 +151,8 @@ export function makeRecordingCanvas() {
     return { canvas, ops };
 }
 
+export const FilterMode = { Nearest: 0, Linear: 1 };
+export const MipmapMode = { None: 0, Nearest: 1, Linear: 2 };
 export const TileMode = { Clamp: 0, Repeat: 1, Mirror: 2, Decal: 3 };
 
 /** Every picture recorder created, for asserting when a scene is (re-)recorded. */

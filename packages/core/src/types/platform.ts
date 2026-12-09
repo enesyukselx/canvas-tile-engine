@@ -12,5 +12,20 @@ type GlobalInstance<Name extends string, Fallback = unknown> = typeof globalThis
 
 export type DefaultMount = GlobalInstance<"HTMLDivElement">;
 export type DefaultImage = GlobalInstance<"HTMLImageElement">;
+/**
+ * What `drawImage` accepts for an engine whose image type is `TImage`. On the
+ * web (`HTMLImageElement`) that is also a canvas, an `OffscreenCanvas` or an
+ * `ImageBitmap`, so an app can paint its own pixels (a pixel-art bitmap, a
+ * generated texture) and draw them as one image. Other platforms take their
+ * image type as is.
+ */
+export type ImageSource<TImage = DefaultImage> =
+    TImage extends GlobalInstance<"HTMLImageElement", never>
+        ?
+              | TImage
+              | GlobalInstance<"HTMLCanvasElement", never>
+              | GlobalInstance<"OffscreenCanvas", never>
+              | GlobalInstance<"ImageBitmap", never>
+        : TImage;
 export type BrowserElement = GlobalInstance<"HTMLElement", never>;
 export type BrowserCanvas = GlobalInstance<"HTMLCanvasElement", never>;

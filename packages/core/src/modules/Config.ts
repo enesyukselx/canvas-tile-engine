@@ -116,6 +116,8 @@ export function normalizeConfig(config: CanvasTileEngineConfig): Readonly<Requir
 
         backgroundColor: config.backgroundColor ?? RENDER_DEFAULTS.BACKGROUND_COLOR,
 
+        imageSmoothing: config.imageSmoothing ?? true,
+
         eventHandlers,
 
         // Nested objects are copied before freezing, never adopted: freezing

@@ -98,6 +98,7 @@ export class RendererServer implements IRenderer<ServerMount, Image> {
 
         this.layers = new Layer(canvas2dClipAdapter<SKRSContext2D>());
         this.drawAPI = createServerCanvasDraw(this.layers, this.transformer, this.camera, this.pixelRatio);
+        this.drawAPI.imageSmoothing = this.config.get().imageSmoothing;
         this.coordinateOverlay = new CoordinateOverlayRenderer(this.ctx, this.camera, this.config, this.viewport);
 
         this.applyTransform();
@@ -122,6 +123,9 @@ export class RendererServer implements IRenderer<ServerMount, Image> {
         const topLeft: Coords = { x: this.camera.x, y: this.camera.y };
 
         this.applyTransform();
+
+        this.ctx.imageSmoothingEnabled = config.imageSmoothing;
+        this.drawAPI.imageSmoothing = config.imageSmoothing;
 
         // Clear + background
         this.ctx.clearRect(0, 0, config.size.width, config.size.height);

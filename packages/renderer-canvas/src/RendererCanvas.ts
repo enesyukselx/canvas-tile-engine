@@ -221,6 +221,7 @@ export class RendererCanvas implements IRenderer {
         this.layers = new Layer(canvas2dClipAdapter<BrowserContext2D>());
         // Static caches render at the same DPR the visible canvas is backed at.
         this.drawAPI = createBrowserCanvasDraw(this.layers, deps.transformer, deps.camera, () => this.viewport.dpr);
+        this.drawAPI.imageSmoothing = this.config.get().imageSmoothing;
 
         this.applyCanvasSize();
 
@@ -521,6 +522,10 @@ export class RendererCanvas implements IRenderer {
         const size = this.viewport.getSize();
         const config = { ...this.config.get(), size: { ...size }, scale: this.camera.scale, backgroundColor };
         const topLeft: Coords = { x: this.camera.x, y: this.camera.y };
+
+        // A resized canvas forgets the flag, so it is set every frame.
+        ctx.imageSmoothingEnabled = config.imageSmoothing;
+        this.drawAPI.imageSmoothing = config.imageSmoothing;
 
         // Clear background
         ctx.clearRect(0, 0, config.size.width, config.size.height);

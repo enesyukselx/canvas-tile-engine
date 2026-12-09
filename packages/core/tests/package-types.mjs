@@ -176,18 +176,19 @@ void main().catch((error) => { console.error(error); process.exitCode = 1; });
 `;
 
 const browserConsumer = `
-import { CanvasTileEngine, ItemCollection, type DrawItems, type ICamera, type IRenderer, type IImageLoader, type IDrawAPI, type ImageItem, type RendererDependencies } from "@canvas-tile-engine/core";
+import { CanvasTileEngine, ItemCollection, type DrawItems, type ICamera, type IRenderer, type IImageLoader, type IDrawAPI, type ImageItem, type ImageSource, type RendererDependencies } from "@canvas-tile-engine/core";
 import { RendererCanvas } from "@canvas-tile-engine/renderer-canvas";
 import { RendererWebGL } from "@canvas-tile-engine/renderer-webgl";
 ${assertions}
 type Defaults = [
-    Assert<Equal<ImageItem["img"], HTMLImageElement>>,
+    Assert<Equal<ImageItem["img"], HTMLImageElement | HTMLCanvasElement | OffscreenCanvas | ImageBitmap>>,
+    Assert<Equal<ImageSource<{ native: true }>, { native: true }>>,
     Assert<Equal<RendererDependencies["wrapper"], HTMLDivElement>>,
     Assert<Equal<Awaited<ReturnType<IImageLoader["load"]>>, HTMLImageElement>>,
     Assert<Equal<ReturnType<IRenderer["getDrawAPI"]>, IDrawAPI<HTMLImageElement>>>,
     Assert<Equal<CanvasTileEngine["canvas"], HTMLCanvasElement>>
 ];
-const defaults: Defaults = [true, true, true, true, true];
+const defaults: Defaults = [true, true, true, true, true, true];
 void defaults;
 const wrapper = document.createElement("div");
 const config = { size: { width: 8, height: 8 }, scale: 1 };
@@ -206,6 +207,11 @@ void inference;
 defaultEngine.canvas.getContext("2d");
 canvasEngine.drawImage({ x: 0, y: 0, img: new Image() });
 webglEngine.drawImage({ x: 0, y: 0, img: new Image() });
+// An app-painted bitmap is drawn like a loaded image.
+const bitmap = document.createElement("canvas");
+canvasEngine.drawImage({ x: 0, y: 0, img: bitmap });
+webglEngine.drawImage({ x: 0, y: 0, img: new OffscreenCanvas(8, 8) });
+canvasEngine.drawStaticImage([{ x: 0, y: 0, img: bitmap }], "bitmap");
 const images = new ItemCollection<ImageItem<HTMLImageElement, { id: string }>>(
     [{ x: 0, y: 0, img: new Image(), data: { id: "marker" } }],
     { keyOf: (item) => item.data!.id },

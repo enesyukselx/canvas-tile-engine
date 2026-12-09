@@ -84,6 +84,11 @@ describe("Config", () => {
             expect(result.backgroundColor).toBe("#000000");
         });
 
+        it("smooths images unless told otherwise", () => {
+            expect(new Config(minimalConfig).get().imageSmoothing).toBe(true);
+            expect(new Config({ ...minimalConfig, imageSmoothing: false }).get().imageSmoothing).toBe(false);
+        });
+
         it("applies default gridAligned as false", () => {
             const config = new Config(minimalConfig);
             const result = config.get();

@@ -95,6 +95,15 @@ export type CanvasTileEngineConfig = {
     minScale?: number;
     backgroundColor?: string;
     /**
+     * Whether images are smoothed when drawn larger or smaller than their
+     * pixels. Default `true`. Set `false` for pixel art and retro tiles: each
+     * source pixel then stays a hard-edged square at any zoom (nearest
+     * neighbour), like CSS `image-rendering: pixelated`. Applies to
+     * `drawImage`, `drawStaticImage`, sprites and to images painted from draw
+     * functions on the same context.
+     */
+    imageSmoothing?: boolean;
+    /**
      * When true, the initial center snaps to the nearest grid-aligned value
      * for pixel-perfect alignment: half-integers (x.5) for even tile counts,
      * integers for odd. Integers are cell centers (cell k spans
