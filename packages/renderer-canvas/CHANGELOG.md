@@ -1,5 +1,42 @@
 # @canvas-tile-engine/renderer-canvas
 
+## 0.10.0
+
+### Minor Changes
+
+- 7a80c76: Export only what was drawn as an image, cropped to it and with a transparent background if you want one.
+
+  - core: `engine.getContentBounds({ layers? })` returns the item-space box around every registered item (or `null`), following removals, `visibleOf` and `clip`. New `ExportImageOptions` and `ContentBoundsOptions` types.
+  - renderer-canvas, renderer-webgl: `renderer.exportCanvas(options)` and `renderer.exportBlob(options)` paint the scene into a separate canvas without touching the view. Options: `bounds`, `padding`, `layers`, `pixelRatio`, `backgroundColor`.
+  - renderer-server: `renderToBuffer({ fit: "content", padding })` sizes the image to the drawn items, and `cte-render` gains `--fit` and `--padding`.
+  - react, react-native: the engine handle forwards `getContentBounds` (`null` before mount).
+
+  ```ts
+  const bounds = engine.getContentBounds();
+  if (bounds) {
+    const blob = await renderer.exportBlob({
+      bounds,
+      backgroundColor: "transparent",
+    });
+  }
+  ```
+
+- 80e3ba4: Draw pixel art sharp, and draw your own bitmaps.
+
+  - `config.imageSmoothing` (default `true`): set `false` to draw every image with nearest-neighbour sampling, so each source pixel stays a hard-edged square at any zoom. Works in all four renderers, including static images.
+  - On the web, an image item's `img` is now typed to also accept an `HTMLCanvasElement`, `OffscreenCanvas` or `ImageBitmap` (new `ImageSource` type), so an app can paint pixels into its own canvas and draw it as one image.
+
+  ```ts
+  const engine = new CanvasTileEngine(
+    wrapper,
+    { scale: 16, size, imageSmoothing: false },
+    renderer
+  );
+  engine.drawImage({ x: 31.5, y: 31.5, size: 64, img: bitmapCanvas }, 1);
+  ```
+
+  React Native: images were sampled with nearest neighbour before, whatever their size. They now follow the setting like the other renderers, so an enlarged image is smooth by default. Set `imageSmoothing: false` to keep the previous look.
+
 ## 0.9.0
 
 ### Minor Changes

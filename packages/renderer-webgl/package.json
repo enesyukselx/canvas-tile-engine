@@ -1,6 +1,6 @@
 {
     "name": "@canvas-tile-engine/renderer-webgl",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "description": "WebGL renderer for Canvas Tile Engine: batched GPU drawing of shapes, images, lines, paths, and grid lines in the browser. Requires @canvas-tile-engine/core.",
     "author": "Enes Yüksel",
     "license": "MIT",

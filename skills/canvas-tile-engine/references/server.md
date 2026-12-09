@@ -68,6 +68,26 @@ const png = await renderToBuffer({
 await writeFile("map.png", png);
 ```
 
+`fit: "content"` (renderer-server >= 0.8, core >= 0.13) sizes the image to
+the drawn items instead of `config.size` and centers on them; `padding` adds
+world units around them. With `backgroundColor: "transparent"` this is a
+cropped cutout:
+
+```ts
+const png = await renderToBuffer({
+    config: { scale: 32, size: { width: 1, height: 1 }, backgroundColor: "transparent" },
+    fit: "content",
+    padding: 0.5,
+    draw: (engine) => engine.drawRect(tiles, 1),
+});
+```
+
+The area is `engine.getContentBounds()` after `draw`, at the engine's scale;
+`center`, `config.size` and `config.bounds` do not limit it. Rotation, stroke
+width and px-sized items are not measured (add `padding`); grid lines and
+draw functions have no extent, and with nothing else drawn the image keeps
+`config.size`. A side over 16384 px (after `pixelRatio`) rejects.
+
 The `draw` callback receives the full engine and MAY be async (await image
 loads inside it):
 
@@ -265,6 +285,8 @@ win over `fitBounds` / `setCenter` / `setScale` calls inside `draw`.
 | `--center <x,y>` | Moves the camera like `engine.setCenter` (item space): `config.bounds` still clamps it, `gridAligned` does not snap it. Negative x: `--center=-3,4`. |
 | `--scale <px>` | Zooms like `engine.setScale`, even outside the zoom limits (a note says the app cannot zoom that far). |
 | `--size <WxH>` | Resizes the viewport (CSS pixels) and keeps the center. Works on a `responsive` config too. |
+| `--fit` | renderer-server >= 0.8. Sizes the image to the drawn items and centers on them (`fit: "content"`). Not with `--center` / `--size`. |
+| `--padding <units>` | World units around the items; only with `--fit`. |
 | `--pixel-ratio <n>` | Output pixel ratio, default 1. |
 | `--quality <0-100>` | JPEG/WebP quality. |
 | `--font <file[=family]>` | Register a font before rendering; repeatable. |

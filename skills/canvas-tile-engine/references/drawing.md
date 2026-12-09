@@ -348,7 +348,8 @@ On the server, register fonts first ([server.md](server.md#fonts)).
 
 ```ts
 {
-    img: TImage;          // HTMLImageElement (web) / SkImage (RN) / napi Image (server)
+    img: TImage;          // HTMLImageElement (web) / SkImage (RN) / napi Image (server);
+                          // web also takes a canvas / OffscreenCanvas / ImageBitmap (core >= 0.13)
     sprite?: { x: number; y: number; w: number; h: number };
                           // optional source rect in image pixels (spritesheet frame)
     sizePx?: number;      // fixed screen-pixel size, wins over size; IGNORED by drawStaticImage
@@ -366,6 +367,22 @@ engine.drawImage({ x: 7, y: 3, size: 2, img, opacity: 0.5 }, 2); // ghost previe
 
 The aspect ratio comes from the image (or the `sprite` frame) and fits the
 `size` box. Spritesheets and animation: [sprites.md](sprites.md).
+
+Pixel art (core >= 0.13): put `imageSmoothing: false` in the config, or
+upscaled images are blurred. A big pixel canvas is ONE bitmap, not one rect
+per pixel - paint into your own canvas and pass it as `img`:
+
+```ts
+const bitmap = document.createElement("canvas");
+bitmap.width = bitmap.height = 64;
+const pixels = bitmap.getContext("2d")!;
+engine.drawImage({ x: 31.5, y: 31.5, size: 64, img: bitmap }, 1); // cells 0..63
+pixels.fillRect(10, 4, 1, 1);
+// RendererWebGL only, after each pixel change: renderer.invalidateTexture(bitmap);
+engine.render();
+```
+
+`drawStaticImage` copies the pixels once: use `drawImage` for a bitmap you edit.
 
 ### Line and Path
 
@@ -607,3 +624,47 @@ engine.onDraw = (ctx, _topLeft, config) => {
 Browser renderers size the backing store by `devicePixelRatio`
 automatically; never multiply sizes by DPR yourself. On the server, use the
 `pixelRatio` option instead.
+
+## Export an image (PNG of the drawing)
+
+Web renderers only (renderer-canvas >= 0.10, renderer-webgl >= 0.9, with
+core >= 0.13). The methods live on the RENDERER, not the engine - keep the
+instance you pass in. Server: `renderToBuffer({ fit: "content" })`
+([server.md](server.md)). React Native / Skia: no export.
+
+```ts
+const renderer = new RendererCanvas(); // React: const [renderer] = useState(() => new RendererCanvas())
+const engine = new CanvasTileEngine(wrapper, config, renderer);
+
+// Only the drawn items, cropped to them, transparent background
+const bounds = engine.getContentBounds();
+if (bounds) {
+    const blob = await renderer.exportBlob({ bounds, backgroundColor: "transparent" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "drawing.png";
+    link.click();
+    URL.revokeObjectURL(link.href);
+}
+```
+
+- `exportCanvas(opts): HTMLCanvasElement` (detached, synchronous) and
+  `exportBlob(opts & { type?, quality? }): Promise<Blob>` (default
+  `image/png`).
+- `opts`: `bounds` (item-space area, default the current view; NOT limited by
+  `config.bounds`), `padding` (world units, only with `bounds`), `layers`
+  (`(layer) => boolean`), `pixelRatio` (default 1), `backgroundColor`
+  (default `config.backgroundColor`; `"transparent"` for a cutout).
+- A grid or hover highlight would be in the picture: keep them on low layers
+  and pass the SAME filter to both calls -
+  `const layers = (l: number) => l >= 2;`
+  `renderer.exportCanvas({ bounds: engine.getContentBounds({ layers })!, layers })`.
+- Size = area x current scale x `pixelRatio`; raise `pixelRatio` for more
+  resolution instead of zooming. A side over 16384 px throws `RangeError`
+  (WebGL also throws when the GPU limit is lower).
+- The view is untouched: no camera move, no resize, no callbacks. Coordinate
+  overlay and debug HUD are never exported. `onDraw` is painted only when no
+  `layers` filter is given.
+- Cross-origin images without CORS taint the canvas: `exportBlob` rejects.
+- Calling it from inside a draw callback / `onDraw` throws. WebGL runs draw
+  functions twice per export (export pass + screen repaint).

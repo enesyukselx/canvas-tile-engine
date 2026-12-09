@@ -78,6 +78,9 @@ type CanvasTileEngineConfig = {
     minScale?: number;                 // default scale * 0.5
     maxScale?: number;                 // default scale * 2
     backgroundColor?: string;          // default "#ffffff", any CSS color
+    imageSmoothing?: boolean;          // default true. core >= 0.13: false = nearest
+                                       // neighbour for ALL images (pixel art, retro
+                                       // tiles), every renderer
     gridAligned?: boolean;             // default false. Construction only: snaps the
                                        // initial center per axis by tile count =
                                        // size/scale (even -> x.5, odd -> integer,
@@ -204,6 +207,7 @@ Keys, focus rules and what the keyboard may do:
 | `getSize(): { width, height }` | Logical canvas size in px. |
 | `resize(w, h, durationMs = 500, onComplete?): void` | Animated resize keeping the center. Warns and no-ops while `responsive` is on. |
 | `getVisibleBounds(): Bounds` | Visible cells, item space, floored/ceiled - coarse. Exact extent: `getCenter().x +/- getSize().width / (2 * getScale())`. |
+| `getContentBounds(opts?): Bounds \| null` | core >= 0.13. Item-space box around every item registered through the draw calls / draw components (statics included), `null` when there is none (and before mount on the React/RN handle). `opts.layers: (layer) => boolean` narrows it. Live: removed/replaced/cleared draws drop out, `visibleOf` false items are skipped, a draw's `clip` limits its box. Same estimate as `itemsBounds` (no rotation/origin/stroke/`sizePx`/`fontPx`; text = anchor point); grid lines, `addDrawFunction`, `onDraw` are NOT included. Feed it to `fitBounds` (show everything) or `exportCanvas` ([drawing.md](drawing.md#export-an-image-png-of-the-drawing)). |
 | `setBounds(bounds): void` | Replace the camera bounds and clamp now; see below. |
 | `getConfig(): Required<CanvasTileEngineConfig>` | Normalized snapshot with LIVE `scale`, `minScale`, `maxScale` and `size` (responsive adjustments included). Read zoom-UI limits here and re-read after resizes. Read-only. React/RN handle before mount: a frozen placeholder (`normalizeConfig({ scale: 1, size: { width: 0, height: 0 } })`), NOT your `config` prop - read after `isReady`. |
 | `setEventHandlers(partial): void` | Toggle interactions at runtime, e.g. `{ drag: false, hover: true }` ([events.md](events.md)). |
