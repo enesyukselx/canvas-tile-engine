@@ -563,6 +563,34 @@ engine.drawImage(
 );
 ```
 
+#### Pixel Art and Your Own Bitmaps
+
+By default an image drawn larger than its pixels is smoothed, which blurs pixel art and retro tiles. Set `imageSmoothing: false` in the config to keep every source pixel a hard-edged square at any zoom, like CSS `image-rendering: pixelated`. It applies to every image the engine draws, in every renderer. With `RendererCanvas`, `drawStaticRect` and `drawStaticCircle` are scaled the same way while zoomed, so round shapes get stepped edges.
+
+```typescript
+const engine = new CanvasTileEngine(wrapper, { scale: 16, size, imageSmoothing: false }, renderer);
+```
+
+On the web, `img` can also be a canvas, an `OffscreenCanvas` or an `ImageBitmap`, so you can paint pixels yourself and draw them as one image. This is the way to hold a large pixel canvas: one bitmap instead of one rectangle per pixel.
+
+```typescript
+// A 64 x 64 sprite kept as one bitmap, shown on cells 0..63
+const bitmap = document.createElement("canvas");
+bitmap.width = 64;
+bitmap.height = 64;
+const pixels = bitmap.getContext("2d")!;
+
+engine.drawImage({ x: 31.5, y: 31.5, size: 64, img: bitmap }, 1);
+
+// Paint a pixel, then render
+pixels.fillStyle = "#ef4444";
+pixels.fillRect(10, 4, 1, 1);
+// With RendererWebGL, also: renderer.invalidateTexture(bitmap);
+engine.render();
+```
+
+`RendererCanvas` reads the bitmap on every frame. `RendererWebGL` keeps a texture, so call `renderer.invalidateTexture(bitmap)` after changing its pixels. `drawStaticImage` copies the pixels once, so use `drawImage` for a bitmap you edit.
+
 ### Clipping a Registration
 
 Every draw method takes a `clip` in its options: a world rectangle the registration is confined to. Nothing it draws paints outside, and nothing outside it hit-tests.

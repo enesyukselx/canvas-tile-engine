@@ -1,5 +1,5 @@
 import { Coords, LineStyle } from ".";
-import type { DefaultImage } from "./platform";
+import type { DefaultImage, ImageSource } from "./platform";
 
 /** One color stop of a gradient ramp. `offset` is `0..1` along the axis. */
 export type ColorStop = {
@@ -188,7 +188,11 @@ export type SpriteRect = {
  * Other renderers parameterize it (e.g. `SkImage` or the server's `Image`).
  */
 export type ImageItem<TImage = DefaultImage, TData = unknown> = Omit<DrawObject<TData>, "style" | "radius"> & {
-    img: TImage;
+    /**
+     * The image to draw. On the web this is an `HTMLImageElement` or a canvas,
+     * `OffscreenCanvas` or `ImageBitmap` (see {@link ImageSource}).
+     */
+    img: ImageSource<TImage>;
     /**
      * Source rectangle in sheet pixels. When set, only this sub-region of
      * `img` is drawn (spritesheet frame); when omitted the whole image is drawn.

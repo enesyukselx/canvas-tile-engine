@@ -179,6 +179,7 @@ export class RendererSkia implements IRenderer<SkiaMount, SkImage> {
 
         this.layers = new Layer(skiaClipAdapter);
         this.drawAPI = new SkiaDraw(this.layers, deps.transformer, deps.camera);
+        this.drawAPI.imageSmoothing = deps.config.get().imageSmoothing;
 
         this.bgPaint = Skia.Paint();
         this.bgPaint.setAntiAlias(false);
@@ -293,6 +294,8 @@ export class RendererSkia implements IRenderer<SkiaMount, SkImage> {
         const size = this.viewport.getSize();
         const config = { ...this.config.get(), size: { ...size }, scale: this.camera.scale };
         const topLeft: Coords = { x: this.camera.x, y: this.camera.y };
+
+        this.drawAPI.imageSmoothing = config.imageSmoothing;
 
         // Background
         this.bgPaint.setColor(Skia.Color(config.backgroundColor));

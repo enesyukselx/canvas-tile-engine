@@ -78,6 +78,9 @@ type CanvasTileEngineConfig = {
     minScale?: number;                 // default scale * 0.5
     maxScale?: number;                 // default scale * 2
     backgroundColor?: string;          // default "#ffffff", any CSS color
+    imageSmoothing?: boolean;          // default true. core >= 0.13: false = nearest
+                                       // neighbour for ALL images (pixel art, retro
+                                       // tiles), every renderer
     gridAligned?: boolean;             // default false. Construction only: snaps the
                                        // initial center per axis by tile count =
                                        // size/scale (even -> x.5, odd -> integer,

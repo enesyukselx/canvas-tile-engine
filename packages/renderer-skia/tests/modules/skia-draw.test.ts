@@ -5,6 +5,8 @@ import { COLOR_CACHE_LIMIT, SkiaDraw } from "../../src/modules/SkiaDraw";
 import { Layer } from "@canvas-tile-engine/renderer-shared/scene";
 import type { SkiaDrawContext } from "../../src/types";
 import {
+    FilterMode,
+    MipmapMode,
     colorParseCalls,
     gradientCalls,
     makeRecordingCanvas,
@@ -410,6 +412,20 @@ describe("image opacity", () => {
 
         const alphas = ops.filter((o) => o.op === "image").map((o) => o.alpha);
         expect(alphas).toEqual([0.5, 1, 0.25]);
+    });
+
+    it("samples images linearly by default and with nearest neighbour when smoothing is off", () => {
+        const { draw, render } = setup();
+        const { canvas, ops } = makeCanvas();
+        draw.drawImage([{ x: 1, y: 1, img: fakeImage }], 1);
+
+        render(canvas);
+        draw.imageSmoothing = false;
+        render(canvas);
+
+        const images = ops.filter((o) => o.op === "image");
+        expect(images.map((o) => (o as { filter?: number }).filter)).toEqual([FilterMode.Linear, FilterMode.Nearest]);
+        expect((images[1] as { mipmap?: number }).mipmap).toBe(MipmapMode.None);
     });
 
     it("records opacity into static pictures", () => {

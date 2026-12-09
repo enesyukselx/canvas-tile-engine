@@ -285,6 +285,22 @@ describe("RendererCanvas.exportCanvas", () => {
         expect(onDraw).not.toHaveBeenCalled();
     });
 
+    it("carries config.imageSmoothing onto the live and the exported context", () => {
+        const pixelated = setup({ ...CONFIG, imageSmoothing: false });
+        expect(contextOf(pixelated.live).imageSmoothingEnabled).toBe(false);
+        expect(contextOf(pixelated.renderer.exportCanvas({ bounds: CONTENT })).imageSmoothingEnabled).toBe(false);
+    });
+
+    it("leaves the smoothing flag alone by default, so an app can manage it itself", () => {
+        const { engine, live } = setup();
+        // The only way to get pixelated images before config.imageSmoothing existed.
+        contextOf(live).imageSmoothingEnabled = false;
+
+        engine.render();
+
+        expect(contextOf(live).imageSmoothingEnabled).toBe(false);
+    });
+
     it("rejects invalid options and oversized images before painting", () => {
         const { renderer } = setup();
 

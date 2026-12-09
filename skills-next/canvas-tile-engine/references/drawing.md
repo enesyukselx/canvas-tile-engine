@@ -348,7 +348,8 @@ On the server, register fonts first ([server.md](server.md#fonts)).
 
 ```ts
 {
-    img: TImage;          // HTMLImageElement (web) / SkImage (RN) / napi Image (server)
+    img: TImage;          // HTMLImageElement (web) / SkImage (RN) / napi Image (server);
+                          // web also takes a canvas / OffscreenCanvas / ImageBitmap (core >= 0.13)
     sprite?: { x: number; y: number; w: number; h: number };
                           // optional source rect in image pixels (spritesheet frame)
     sizePx?: number;      // fixed screen-pixel size, wins over size; IGNORED by drawStaticImage
@@ -366,6 +367,22 @@ engine.drawImage({ x: 7, y: 3, size: 2, img, opacity: 0.5 }, 2); // ghost previe
 
 The aspect ratio comes from the image (or the `sprite` frame) and fits the
 `size` box. Spritesheets and animation: [sprites.md](sprites.md).
+
+Pixel art (core >= 0.13): put `imageSmoothing: false` in the config, or
+upscaled images are blurred. A big pixel canvas is ONE bitmap, not one rect
+per pixel - paint into your own canvas and pass it as `img`:
+
+```ts
+const bitmap = document.createElement("canvas");
+bitmap.width = bitmap.height = 64;
+const pixels = bitmap.getContext("2d")!;
+engine.drawImage({ x: 31.5, y: 31.5, size: 64, img: bitmap }, 1); // cells 0..63
+pixels.fillRect(10, 4, 1, 1);
+// RendererWebGL only, after each pixel change: renderer.invalidateTexture(bitmap);
+engine.render();
+```
+
+`drawStaticImage` copies the pixels once: use `drawImage` for a bitmap you edit.
 
 ### Line and Path
 

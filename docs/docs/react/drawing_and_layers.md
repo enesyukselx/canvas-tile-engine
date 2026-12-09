@@ -485,6 +485,8 @@ function MapWithImages() {
 }
 ```
 
+For pixel art, set `imageSmoothing: false` in the config: every source pixel then stays a hard-edged square at any zoom. On the web, `img` can also be a canvas, an `OffscreenCanvas` or an `ImageBitmap` that you paint yourself. See [Pixel Art and Your Own Bitmaps](../js/drawing_and_layers.md#pixel-art-and-your-own-bitmaps).
+
 ### Clipping a Registration
 
 Every draw component takes a `clip` prop: a world rectangle the registration is confined to. Nothing it draws paints outside, and nothing outside it hit-tests.

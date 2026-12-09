@@ -155,6 +155,18 @@ describe("browser static cache pixel ratio", () => {
         expect(FakeOffscreenCanvas.created).toHaveLength(2);
     });
 
+    it("records with the image smoothing in effect", () => {
+        const { draw } = setup(() => 1);
+        draw.drawStaticRect([rect], "smooth");
+        draw.imageSmoothing = false;
+        draw.drawStaticRect([rect], "pixelated");
+
+        const [smooth, pixelated] = FakeOffscreenCanvas.created;
+        // A fresh context smooths already, so only "off" is ever written.
+        expect(smooth.ctx.imageSmoothingEnabled).not.toBe(false);
+        expect(pixelated.ctx.imageSmoothingEnabled).toBe(false);
+    });
+
     it("re-records for an export at a higher ratio and keeps the screen's bitmap", () => {
         const { draw, render } = setup(() => 1);
         draw.drawStaticRect([rect], "rect");

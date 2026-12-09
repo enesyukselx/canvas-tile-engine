@@ -79,5 +79,6 @@ Avoid inline arrays for large layers:
 - Use dynamic draw calls for frequently changing layers.
 - Use static draw calls for large, non-changing terrain or minimap layers.
 - Keep sprite animation frame lists stable.
+- Hold a large pixel canvas as one bitmap (a canvas passed as `img`) instead of one rectangle per pixel.
 - In WebGL, call `renderer.invalidateTexture(source)` after mutating an image/canvas source without changing its dimensions.
 - Prefer server `renderer.encode()` over `toBuffer()` in request handlers to avoid blocking.

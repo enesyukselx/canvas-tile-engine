@@ -15,6 +15,7 @@ import {
 import { Circle, DrawObject, ImageItem, Line, PathItem, PathStyle, Rect, Text } from "./draw-object";
 import { CanvasTileEngineConfig } from "./config";
 import type { DefaultImage, DefaultMount } from "./platform";
+export type { ImageSource } from "./platform";
 import type { ItemCollectionChange } from "../modules/ItemCollection";
 
 export type Coords = {

@@ -74,6 +74,8 @@ export interface Canvas2DContextLike<TDrawable = never> extends CommandTraceTarg
         dh: number,
     ): void;
     lineWidth: number;
+    /** False paints scaled images with hard pixel edges (nearest neighbour). */
+    imageSmoothingEnabled: boolean;
     globalAlpha: number;
     font: string;
     get fillStyle(): unknown;
