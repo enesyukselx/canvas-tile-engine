@@ -1,6 +1,6 @@
 {
     "name": "@canvas-tile-engine/renderer-canvas",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "description": "HTML Canvas2D renderer for Canvas Tile Engine, the default choice for browser apps. Requires @canvas-tile-engine/core.",
     "author": "Enes Yüksel",
     "license": "MIT",

@@ -1,6 +1,6 @@
 {
     "name": "@canvas-tile-engine/core",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "description": "Renderer-agnostic core of Canvas Tile Engine: camera, pan/zoom, coordinate transforms, events, layered draw API, sprites, and spatial indexing for zoomable 2D grids. Install it with a renderer package.",
     "author": "Enes Yüksel",
     "license": "MIT",

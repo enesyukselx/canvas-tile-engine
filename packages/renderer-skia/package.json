@@ -1,6 +1,6 @@
 {
     "name": "@canvas-tile-engine/renderer-skia",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "React Native Skia renderer for Canvas Tile Engine. Most apps use it through @canvas-tile-engine/react-native.",
     "author": "Enes Yüksel",
     "license": "MIT",
