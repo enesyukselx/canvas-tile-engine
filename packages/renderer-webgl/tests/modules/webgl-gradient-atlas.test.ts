@@ -312,7 +312,9 @@ describe("WebGL gradient ramp atlas", () => {
         expect(rebuilt.draws[0].height).toBe(16);
     });
 
-    it("never mis-samples a batch while an animated gradient churns the atlas", () => {
+    // 600 simulated frames take about half a second alone but several seconds
+    // when every package's tests share the CPU, so the default 5 s is too tight.
+    it("never mis-samples a batch while an animated gradient churns the atlas", { timeout: 30_000 }, () => {
         // A gradient with new stops every frame, painted after static ones in
         // the same fill-only batch: the old mid-batch reset hit every
         // (256 - static) frames and repainted the static shapes with it.
