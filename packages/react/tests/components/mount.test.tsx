@@ -2,28 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { act, cleanup, render } from "@testing-library/react";
 import type { Rect as RectType } from "@canvas-tile-engine/core";
-import {
-    CanvasTileEngine,
-    useCanvasTileEngine,
-    useEngineContext,
-    type EngineHandle,
-} from "../../src";
+import { CanvasTileEngine, useCanvasTileEngine, useEngineContext, type EngineHandle } from "../../src";
 import { createFakeRenderer } from "../helpers/fakeRenderer";
 
 const CONFIG = { scale: 10, size: { width: 100, height: 100 } };
-const TILES: RectType[] = [
-    { x: 0, y: 0, size: 1, style: { fillStyle: "#22c55e" } },
-];
+const TILES: RectType[] = [{ x: 0, y: 0, size: 1, style: { fillStyle: "#22c55e" } }];
 
 /** Collects scheduled frames so tests control exactly when they fire. */
 function stubRaf() {
     const frames: FrameRequestCallback[] = [];
-    const raf = vi
-        .spyOn(window, "requestAnimationFrame")
-        .mockImplementation((cb) => frames.push(cb));
-    const caf = vi
-        .spyOn(window, "cancelAnimationFrame")
-        .mockImplementation(() => {});
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+    const caf = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
     return {
         frames,
         raf,
@@ -45,14 +34,7 @@ describe("CanvasTileEngine mount component", () => {
         function Harness({ onClick }: { onClick: () => void }) {
             const engine = useCanvasTileEngine();
             captured = engine;
-            return (
-                <CanvasTileEngine
-                    engine={engine}
-                    config={CONFIG}
-                    renderer={fake.renderer}
-                    onClick={onClick}
-                />
-            );
+            return <CanvasTileEngine engine={engine} config={CONFIG} renderer={fake.renderer} onClick={onClick} />;
         }
 
         const first = vi.fn();
@@ -71,11 +53,7 @@ describe("CanvasTileEngine mount component", () => {
         const coords = { raw: { x: 1, y: 2 }, snapped: { x: 1, y: 2 } };
         const mouse = { raw: { x: 10, y: 20 }, snapped: { x: 10, y: 20 } };
         const client = { raw: { x: 100, y: 200 }, snapped: { x: 100, y: 200 } };
-        (instance!.onClick as unknown as (...args: unknown[]) => void)(
-            coords,
-            mouse,
-            client,
-        );
+        (instance!.onClick as unknown as (...args: unknown[]) => void)(coords, mouse, client);
 
         expect(second).toHaveBeenCalledWith(coords, mouse, client);
         expect(first).not.toHaveBeenCalled();
@@ -88,11 +66,7 @@ describe("CanvasTileEngine mount component", () => {
         function Harness() {
             const engine = useCanvasTileEngine();
             return (
-                <CanvasTileEngine
-                    engine={engine}
-                    config={CONFIG}
-                    renderer={fake.renderer}
-                >
+                <CanvasTileEngine engine={engine} config={CONFIG} renderer={fake.renderer}>
                     <CanvasTileEngine.Rect items={TILES} layer={1} />
                     <CanvasTileEngine.Rect items={TILES} layer={2} />
                     <CanvasTileEngine.Rect items={TILES} layer={3} />
@@ -120,11 +94,7 @@ describe("CanvasTileEngine mount component", () => {
             const engine = useCanvasTileEngine();
             captured = engine;
             return (
-                <CanvasTileEngine
-                    engine={engine}
-                    config={CONFIG}
-                    renderer={fake.renderer}
-                >
+                <CanvasTileEngine engine={engine} config={CONFIG} renderer={fake.renderer}>
                     <CanvasTileEngine.Rect items={TILES} layer={1} />
                 </CanvasTileEngine>
             );
@@ -158,11 +128,7 @@ describe("CanvasTileEngine mount component", () => {
             const engine = useCanvasTileEngine();
             captured = engine;
             return (
-                <CanvasTileEngine
-                    engine={engine}
-                    config={CONFIG}
-                    renderer={fake.renderer}
-                >
+                <CanvasTileEngine engine={engine} config={CONFIG} renderer={fake.renderer}>
                     <Probe />
                 </CanvasTileEngine>
             );
@@ -179,13 +145,7 @@ describe("CanvasTileEngine mount component", () => {
         function Harness() {
             const engine = useCanvasTileEngine();
             captured = engine;
-            return (
-                <CanvasTileEngine
-                    engine={engine}
-                    config={CONFIG}
-                    renderer={fake.renderer}
-                />
-            );
+            return <CanvasTileEngine engine={engine} config={CONFIG} renderer={fake.renderer} />;
         }
 
         render(<Harness />);
@@ -193,12 +153,7 @@ describe("CanvasTileEngine mount component", () => {
         act(() => captured!.resize(200, 150, 0, done));
 
         // Core routes resize through the renderer's animated path.
-        expect(fake.resizeWithAnimation).toHaveBeenCalledWith(
-            200,
-            150,
-            0,
-            done,
-        );
+        expect(fake.resizeWithAnimation).toHaveBeenCalledWith(200, 150, 0, done);
         expect(done).toHaveBeenCalledTimes(1);
     });
 });
@@ -213,28 +168,14 @@ describe("mount-only props warning", () => {
     }) {
         const engine = useCanvasTileEngine();
         const [renderer] = useState(() => createFakeRenderer().renderer);
-        return (
-            <CanvasTileEngine
-                engine={engine}
-                config={config}
-                center={center}
-                renderer={renderer}
-            />
-        );
+        return <CanvasTileEngine engine={engine} config={config} center={center} renderer={renderer} />;
     }
 
     it("stays quiet when equal props get a new identity on re-render", () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        const { rerender } = render(
-            <Harness config={{ ...CONFIG }} center={{ x: 1, y: 2 }} />,
-        );
+        const { rerender } = render(<Harness config={{ ...CONFIG }} center={{ x: 1, y: 2 }} />);
 
-        rerender(
-            <Harness
-                config={{ ...CONFIG, size: { ...CONFIG.size } }}
-                center={{ x: 1, y: 2 }}
-            />,
-        );
+        rerender(<Harness config={{ ...CONFIG, size: { ...CONFIG.size } }} center={{ x: 1, y: 2 }} />);
 
         expect(warn).not.toHaveBeenCalled();
     });
@@ -248,26 +189,18 @@ describe("mount-only props warning", () => {
 
         expect(warn).toHaveBeenCalledTimes(1);
         expect(warn).toHaveBeenCalledWith(
-            expect.stringContaining(
-                "config prop changed after the engine was created (scale, minScale)",
-            ),
+            expect.stringContaining("config prop changed after the engine was created (scale, minScale)"),
         );
     });
 
     it("warns when center changes after mount", () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        const { rerender } = render(
-            <Harness config={CONFIG} center={{ x: 0, y: 0 }} />,
-        );
+        const { rerender } = render(<Harness config={CONFIG} center={{ x: 0, y: 0 }} />);
 
         rerender(<Harness config={CONFIG} center={{ x: 5, y: 0 }} />);
 
         expect(warn).toHaveBeenCalledTimes(1);
-        expect(warn).toHaveBeenCalledWith(
-            expect.stringContaining(
-                "center prop changed after the engine was created",
-            ),
-        );
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("center prop changed after the engine was created"));
     });
 
     it("starts over after a key remount", () => {

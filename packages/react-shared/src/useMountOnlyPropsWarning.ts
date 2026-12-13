@@ -1,20 +1,14 @@
 import { useEffect, useRef } from "react";
 import type { CanvasTileEngineConfig, Coords } from "@canvas-tile-engine/core";
 
-const isDev = () =>
-    typeof process !== "undefined" && process.env.NODE_ENV !== "production";
+const isDev = () => typeof process !== "undefined" && process.env.NODE_ENV !== "production";
 
 /** Structural equality for plain config data (objects, arrays, primitives). */
 function sameValue(a: unknown, b: unknown): boolean {
     if (Object.is(a, b)) {
         return true;
     }
-    if (
-        typeof a !== "object" ||
-        typeof b !== "object" ||
-        a === null ||
-        b === null
-    ) {
+    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) {
         return false;
     }
     if (Array.isArray(a) !== Array.isArray(b)) {
@@ -28,23 +22,15 @@ function sameValue(a: unknown, b: unknown): boolean {
     return keysA.every(
         (key) =>
             Object.prototype.hasOwnProperty.call(b, key) &&
-            sameValue(
-                (a as Record<string, unknown>)[key],
-                (b as Record<string, unknown>)[key],
-            ),
+            sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
     );
 }
 
 /** Top-level config keys whose value differs between two configs. */
-function changedKeys(
-    before: CanvasTileEngineConfig,
-    after: CanvasTileEngineConfig,
-): string[] {
+function changedKeys(before: CanvasTileEngineConfig, after: CanvasTileEngineConfig): string[] {
     const a = before as unknown as Record<string, unknown>;
     const b = after as unknown as Record<string, unknown>;
-    return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
-        (key) => !sameValue(a[key], b[key]),
-    );
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((key) => !sameValue(a[key], b[key]));
 }
 
 /**
@@ -62,11 +48,7 @@ function changedKeys(
  * are still the ones the engine will be created from (React Native creates it
  * on first layout, not on mount), so they only move the baseline.
  */
-export function useMountOnlyPropsWarning(
-    config: CanvasTileEngineConfig,
-    center: Coords,
-    created: boolean,
-): void {
+export function useMountOnlyPropsWarning(config: CanvasTileEngineConfig, center: Coords, created: boolean): void {
     const baseline = useRef({ config, center });
     const warned = useRef({ config: false, center: false });
 
@@ -91,10 +73,7 @@ export function useMountOnlyPropsWarning(
                 );
             }
         }
-        if (
-            !warned.current.center &&
-            !sameValue(baseline.current.center, center)
-        ) {
+        if (!warned.current.center && !sameValue(baseline.current.center, center)) {
             warned.current.center = true;
             console.warn(
                 `Canvas Tile Engine: the center prop changed after the engine was created, ` +

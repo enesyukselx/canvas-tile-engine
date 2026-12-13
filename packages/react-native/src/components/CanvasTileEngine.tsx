@@ -1,17 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-    AccessibilityInfo,
-    PixelRatio,
-    StyleSheet,
-    View,
-    type LayoutChangeEvent,
-} from "react-native";
-import {
-    Gesture,
-    GestureDetector,
-    type GestureTouchEvent,
-    type TouchData,
-} from "react-native-gesture-handler";
+import { AccessibilityInfo, PixelRatio, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Gesture, GestureDetector, type GestureTouchEvent, type TouchData } from "react-native-gesture-handler";
 import {
     Canvas,
     createPicture,
@@ -70,11 +59,7 @@ let warnedResponsiveIgnored = false;
  * this component sizes the engine from every `onLayout` instead.
  */
 function warnResponsiveIgnored(mode: string): void {
-    if (
-        warnedResponsiveIgnored ||
-        typeof process === "undefined" ||
-        process.env.NODE_ENV === "production"
-    ) {
+    if (warnedResponsiveIgnored || typeof process === "undefined" || process.env.NODE_ENV === "production") {
         return;
     }
     warnedResponsiveIgnored = true;
@@ -190,9 +175,7 @@ function CanvasTileEngineBase({
     const [, setA11yVersion] = useState(0);
     const [configClaimsTouches, setConfigClaimsTouches] = useState(false);
 
-    const instanceRef = useRef<CanvasTileEngineCore<SkiaMount, SkImage> | null>(
-        null,
-    );
+    const instanceRef = useRef<CanvasTileEngineCore<SkiaMount, SkImage> | null>(null);
     const unsubscribeEventHandlersRef = useRef<(() => void) | null>(null);
     const sizeRef = useRef({ width: 0, height: 0 });
     const tapRef = useRef<TapState | null>(null);
@@ -255,36 +238,21 @@ function CanvasTileEngineBase({
         [],
     );
 
-    const contextValue = useMemo<EngineContextValue>(
-        () => ({ engine, requestRender }),
-        [engine, requestRender],
-    );
+    const contextValue = useMemo<EngineContextValue>(() => ({ engine, requestRender }), [engine, requestRender]);
 
-    const wireCallbacks = useCallback(
-        (instance: CanvasTileEngineCore<SkiaMount, SkImage>) => {
-            instance.onCoordsChange = (coords) =>
-                callbacksRef.current.onCoordsChange?.(coords);
-            instance.onClick = (...args) =>
-                callbacksRef.current.onClick?.(...args);
-            instance.onRightClick = (...args) =>
-                callbacksRef.current.onRightClick?.(...args);
-            instance.onHover = (...args) =>
-                callbacksRef.current.onHover?.(...args);
-            instance.onMouseDown = (...args) =>
-                callbacksRef.current.onMouseDown?.(...args);
-            instance.onMouseUp = (...args) =>
-                callbacksRef.current.onMouseUp?.(...args);
-            instance.onMouseLeave = (...args) =>
-                callbacksRef.current.onMouseLeave?.(...args);
-            instance.onDraw = (...args) =>
-                callbacksRef.current.onDraw?.(...args);
-            instance.onResize = () => callbacksRef.current.onResize?.();
-            instance.onZoom = (scale) => callbacksRef.current.onZoom?.(scale);
-            instance.onWheel = (...args) =>
-                callbacksRef.current.onWheel?.(...args);
-        },
-        [],
-    );
+    const wireCallbacks = useCallback((instance: CanvasTileEngineCore<SkiaMount, SkImage>) => {
+        instance.onCoordsChange = (coords) => callbacksRef.current.onCoordsChange?.(coords);
+        instance.onClick = (...args) => callbacksRef.current.onClick?.(...args);
+        instance.onRightClick = (...args) => callbacksRef.current.onRightClick?.(...args);
+        instance.onHover = (...args) => callbacksRef.current.onHover?.(...args);
+        instance.onMouseDown = (...args) => callbacksRef.current.onMouseDown?.(...args);
+        instance.onMouseUp = (...args) => callbacksRef.current.onMouseUp?.(...args);
+        instance.onMouseLeave = (...args) => callbacksRef.current.onMouseLeave?.(...args);
+        instance.onDraw = (...args) => callbacksRef.current.onDraw?.(...args);
+        instance.onResize = () => callbacksRef.current.onResize?.();
+        instance.onZoom = (scale) => callbacksRef.current.onZoom?.(scale);
+        instance.onWheel = (...args) => callbacksRef.current.onWheel?.(...args);
+    }, []);
 
     // React Native's reduced-motion signal. Pushed into the engine rather than
     // polled by core: core has no AccessibilityInfo, and the browser idiom
@@ -302,13 +270,10 @@ function CanvasTileEngineBase({
         // Subscribe before reading, and let a delivered event win: the read is
         // async, so a flip that lands between the two would otherwise be lost
         // (no listener yet) or clobbered (stale promise resolving last).
-        const subscription = AccessibilityInfo.addEventListener(
-            "reduceMotionChanged",
-            (enabled) => {
-                live = true;
-                applyReducedMotion(enabled);
-            },
-        );
+        const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
+            live = true;
+            applyReducedMotion(enabled);
+        });
 
         // Async, and it resolves after the first layout on a slow device — so
         // the value is also replayed when the engine is created below.
@@ -354,18 +319,11 @@ function CanvasTileEngineBase({
                     responsive: false,
                     size: { ...config.size, width: w, height: h },
                 };
-                const instance = new CanvasTileEngineCore<SkiaMount, SkImage>(
-                    mount,
-                    mergedConfig,
-                    renderer,
-                    center,
-                );
+                const instance = new CanvasTileEngineCore<SkiaMount, SkImage>(mount, mergedConfig, renderer, center);
                 wireCallbacks(instance);
                 // The engine is created lazily on first layout, so a signal
                 // that arrived before now has to be replayed into it.
-                instance._setPlatformReducedMotion(
-                    platformReducedMotionRef.current,
-                );
+                instance._setPlatformReducedMotion(platformReducedMotionRef.current);
                 instanceRef.current = instance;
                 rendererRef.current = renderer;
                 // Subscribe at creation, before exposing the instance to
@@ -373,8 +331,7 @@ function CanvasTileEngineBase({
                 // frame, so picture state cannot keep native gates current.
                 const updateGestureGate = (handlers: Readonly<EventHandlers>) =>
                     setConfigClaimsTouches(handlersClaimTouches(handlers));
-                unsubscribeEventHandlersRef.current =
-                    instance._subscribeEventHandlers(updateGestureGate);
+                unsubscribeEventHandlersRef.current = instance._subscribeEventHandlers(updateGestureGate);
                 updateGestureGate(instance.getConfig().eventHandlers);
                 engine._setInstance(instance);
                 setReady(true);
@@ -399,11 +356,7 @@ function CanvasTileEngineBase({
         let prev = instance.getConfig().accessibility;
         return instance.onAccessibilityChange(() => {
             const next = instance.getConfig().accessibility;
-            if (
-                next.label !== prev.label ||
-                next.description !== prev.description ||
-                next.role !== prev.role
-            ) {
+            if (next.label !== prev.label || next.description !== prev.description || next.role !== prev.role) {
                 prev = next;
                 setA11yVersion((v) => v + 1);
             }
@@ -450,18 +403,14 @@ function CanvasTileEngineBase({
     // A single-pointer touchStart emits mouseDown in core. Keep its release
     // obligation separate from tap eligibility: adding a finger must cancel
     // the click, not strand application drawing/selection state as pressed.
-    const pressRef = useRef<{ id: number; pointer: NormalizedPointer } | null>(
-        null,
-    );
+    const pressRef = useRef<{ id: number; pointer: NormalizedPointer } | null>(null);
 
     const updatePressPosition = useCallback((e: GestureTouchEvent) => {
         const press = pressRef.current;
         if (!press) {
             return;
         }
-        const touch =
-            e.changedTouches.find((t) => t.id === press.id) ??
-            e.allTouches.find((t) => t.id === press.id);
+        const touch = e.changedTouches.find((t) => t.id === press.id) ?? e.allTouches.find((t) => t.id === press.id);
         if (touch) {
             press.pointer = toPointer(touch);
         }
@@ -523,9 +472,7 @@ function CanvasTileEngineBase({
         if (handlersClaimTouches(instance.getConfig().eventHandlers)) {
             return true;
         }
-        return Boolean(
-            callbacksRef.current.onMouseDown || callbacksRef.current.onMouseUp,
-        );
+        return Boolean(callbacksRef.current.onMouseDown || callbacksRef.current.onMouseUp);
     }, []);
 
     const onTouchesDown = useCallback(
@@ -543,17 +490,9 @@ function CanvasTileEngineBase({
                 multiTouchRef.current = false;
                 tapRef.current =
                     pointers.length === 1
-                        ? {
-                              x: pointers[0].x,
-                              y: pointers[0].y,
-                              time: Date.now(),
-                              moved: false,
-                          }
+                        ? { x: pointers[0].x, y: pointers[0].y, time: Date.now(), moved: false }
                         : null;
-                pressRef.current =
-                    pointers.length === 1
-                        ? { id: e.allTouches[0].id, pointer: pointers[0] }
-                        : null;
+                pressRef.current = pointers.length === 1 ? { id: e.allTouches[0].id, pointer: pointers[0] } : null;
             }
             if (!claimRef.current) {
                 return;
@@ -606,10 +545,7 @@ function CanvasTileEngineBase({
             rendererRef.current.dispatchTouchMove(pointers);
             const tap = tapRef.current;
             if (tap && pointers.length === 1) {
-                if (
-                    Math.hypot(pointers[0].x - tap.x, pointers[0].y - tap.y) >
-                    TAP_MOVE_THRESHOLD
-                ) {
+                if (Math.hypot(pointers[0].x - tap.x, pointers[0].y - tap.y) > TAP_MOVE_THRESHOLD) {
                     tap.moved = true;
                 }
             } else {
@@ -626,10 +562,7 @@ function CanvasTileEngineBase({
             }
             updatePressPosition(e);
             const remaining = remainingPointers(e);
-            const changed =
-                e.changedTouches.length > 0
-                    ? toPointer(e.changedTouches[0])
-                    : undefined;
+            const changed = e.changedTouches.length > 0 ? toPointer(e.changedTouches[0]) : undefined;
             if (e.allTouches.length > 1 || e.changedTouches.length > 1) {
                 markMultiTouch();
             }
@@ -657,9 +590,7 @@ function CanvasTileEngineBase({
             // finger as a "new" gesture, whose lift would otherwise look like
             // a clean tap.
             const suppressTap =
-                multiTouchRef.current ||
-                Date.now() - lastMultiTouchAtRef.current <
-                    MULTI_TOUCH_TAP_COOLDOWN_MS;
+                multiTouchRef.current || Date.now() - lastMultiTouchAtRef.current < MULTI_TOUCH_TAP_COOLDOWN_MS;
             const tap = tapRef.current;
             const instance = instanceRef.current;
             finishGesture(false);
@@ -680,21 +611,14 @@ function CanvasTileEngineBase({
         [finishGesture, markMultiTouch, updatePressPosition],
     );
 
-    const onTouchesUp = useCallback(
-        (e: GestureTouchEvent) => endTouch(e, true),
-        [endTouch],
-    );
-    const onTouchesCancelled = useCallback(
-        (e: GestureTouchEvent) => endTouch(e, false),
-        [endTouch],
-    );
+    const onTouchesUp = useCallback((e: GestureTouchEvent) => endTouch(e, true), [endTouch]);
+    const onTouchesCancelled = useCallback((e: GestureTouchEvent) => endTouch(e, false), [endTouch]);
 
     // Use live subscription state and the current props, not callbacksRef:
     // the callback ref updates after commit and would lag prop removals by
     // one render. Keep the transport mounted so in-flight touch cleanup is
     // still delivered when the native blocker is disabled.
-    const interactionsClaimed =
-        ready && (configClaimsTouches || Boolean(onMouseDown || onMouseUp));
+    const interactionsClaimed = ready && (configClaimsTouches || Boolean(onMouseDown || onMouseUp));
 
     // The transport reads live state through refs; runOnJS keeps the
     // callbacks on the JS thread (the engine is a plain JS object) even when
@@ -716,23 +640,15 @@ function CanvasTileEngineBase({
             .maxPointers(10)
             .shouldCancelWhenOutside(false);
         return Gesture.Simultaneous(transport, blocker);
-    }, [
-        interactionsClaimed,
-        onTouchesDown,
-        onTouchesMove,
-        onTouchesUp,
-        onTouchesCancelled,
-    ]);
+    }, [interactionsClaimed, onTouchesDown, onTouchesMove, onTouchesUp, onTouchesCancelled]);
 
     // Prefer the engine's resolved snapshot so `engine.setAccessibility()`
     // reaches this View, and fall back to the prop for the window before the
     // first layout creates the engine — an unnamed surface there would be
     // announced as nothing. The subscription above is what re-renders us on a
     // change; without it a name update would wait for the next painted frame.
-    const a11y =
-        instanceRef.current?.getConfig().accessibility ?? config.accessibility;
-    const accessibilityRole =
-        a11y?.role === "image" ? ("image" as const) : undefined;
+    const a11y = instanceRef.current?.getConfig().accessibility ?? config.accessibility;
+    const accessibilityRole = a11y?.role === "image" ? ("image" as const) : undefined;
 
     return (
         <EngineContext.Provider value={contextValue}>
@@ -752,10 +668,7 @@ function CanvasTileEngineBase({
                         // pointerEvents="none": the canvas is purely visual — all
                         // gestures are handled by the wrapper's GestureDetector, so
                         // the Skia view must never intercept touches itself.
-                        <Canvas
-                            pointerEvents="none"
-                            style={{ width: size.width, height: size.height }}
-                        >
+                        <Canvas pointerEvents="none" style={{ width: size.width, height: size.height }}>
                             {picture && <Picture picture={picture} />}
                         </Canvas>
                     )}
