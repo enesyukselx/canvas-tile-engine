@@ -24,6 +24,10 @@ dependencies.
   `StaticCircle`, `StaticImage`, `DrawFunction`). Image- and context-typed
   components are generic; platform packages re-export them pinned to
   `HTMLImageElement` / `SkImage` and `SkCanvas`.
+- `useMountOnlyPropsWarning` / `MountOnlyPropsTracker` - the dev-only warning
+  for a `config` or `center` prop that changes after the engine was created.
+  The mount component reports the values it built the engine from through the
+  returned tracker.
 - `CanvasTileEngineBaseProps` - the platform-agnostic slice of the main
   component's props (engine, config, center, children, event callbacks).
 

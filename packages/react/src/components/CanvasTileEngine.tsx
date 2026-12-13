@@ -87,7 +87,7 @@ function CanvasTileEngineBase({
     const [ready, setReady] = useState(false);
 
     // Dev only: config and center are read once below, so say so when they change later.
-    useMountOnlyPropsWarning(config, center, ready);
+    const mountOnlyProps = useMountOnlyPropsWarning(config, center);
 
     // Stable callback refs
     const callbacksRef = useRef({
@@ -149,6 +149,7 @@ function CanvasTileEngineBase({
 
         // Create engine instance
         const instance = new CanvasTileEngineCore(container, config, renderer, center);
+        mountOnlyProps.created(config, center);
 
         // Set up callbacks using stable refs
         instance.onCoordsChange = (coords) => callbacksRef.current.onCoordsChange?.(coords);
@@ -173,6 +174,7 @@ function CanvasTileEngineBase({
         // Cleanup on unmount
         return () => {
             instance.destroy();
+            mountOnlyProps.destroyed();
             engine._setInstance(null);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps

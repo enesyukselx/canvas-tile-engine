@@ -53,6 +53,10 @@ const handlersClaimTouches = (handlers: Readonly<EventHandlers>): boolean =>
 // otherwise repeat the same warning for every map that mounts.
 let warnedResponsiveIgnored = false;
 
+// Config keys this component overrides on creation (measured size, responsive
+// forced off), so a later change to them is not an ignored update worth a warning.
+const LAYOUT_OWNED_CONFIG_KEYS = ["size", "responsive"] as const;
+
 /**
  * Dev only: tell the app that `config.responsive` was dropped. Its modes drive
  * the browser renderers' wrapper watchers, which have no native counterpart;
@@ -169,7 +173,7 @@ function CanvasTileEngineBase({
     const [ready, setReady] = useState(false);
 
     // Dev only: config and center are read once on first layout, so say so when they change later.
-    useMountOnlyPropsWarning(config, center, ready);
+    const mountOnlyProps = useMountOnlyPropsWarning(config, center, LAYOUT_OWNED_CONFIG_KEYS);
     // Bumped by the accessibility subscription below; its only job is to
     // re-render so the View re-reads the engine's resolved snapshot.
     const [, setA11yVersion] = useState(0);
@@ -320,6 +324,7 @@ function CanvasTileEngineBase({
                     size: { ...config.size, width: w, height: h },
                 };
                 const instance = new CanvasTileEngineCore<SkiaMount, SkImage>(mount, mergedConfig, renderer, center);
+                mountOnlyProps.created(config, center);
                 wireCallbacks(instance);
                 // The engine is created lazily on first layout, so a signal
                 // that arrived before now has to be replayed into it.
@@ -449,9 +454,10 @@ function CanvasTileEngineBase({
             unsubscribeEventHandlersRef.current = null;
             instanceRef.current?.destroy();
             instanceRef.current = null;
+            mountOnlyProps.destroyed();
             engine._setInstance(null);
         };
-    }, [engine, finishGesture]);
+    }, [engine, finishGesture, mountOnlyProps]);
 
     const markMultiTouch = useCallback(() => {
         multiTouchRef.current = true;

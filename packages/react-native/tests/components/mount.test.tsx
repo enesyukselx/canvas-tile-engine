@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import type { CanvasTileEngineConfig, Rect as RectType } from "@canvas-tile-engine/core";
@@ -531,5 +532,53 @@ describe("CanvasTileEngine mount component (React Native)", () => {
             expect(view.accessibilityHint).toBe("Swipe to pan");
             expect(view.accessibilityRole).toBe("image");
         });
+    });
+});
+
+describe("mount-only props warning (React Native)", () => {
+    function Harness({ config, center }: { config: CanvasTileEngineConfig; center?: { x: number; y: number } }) {
+        const engine = useCanvasTileEngine();
+        // A stable renderer keeps the layout handler memoized, as in a real app.
+        const [renderer] = useState(() => createFakeRenderer().renderer);
+        return <CanvasTileEngine engine={engine} config={config} center={center} renderer={renderer} />;
+    }
+
+    it("warns when config or center changes after the first layout", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { rerender } = render(<Harness config={CONFIG} />);
+        act(() => emitLayout(300, 200));
+
+        rerender(<Harness config={{ ...CONFIG, scale: 20 }} center={{ x: 5, y: 0 }} />);
+
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(warn).toHaveBeenCalledWith(
+            expect.stringContaining("config prop changed after the engine was created (scale)"),
+        );
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("center prop changed after the engine was created"));
+    });
+
+    it("measures against the config the engine was built from, not the last render before layout", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { rerender } = render(<Harness config={CONFIG} />);
+
+        // The memoized layout handler still holds the first render's config,
+        // so the engine is built with scale 10 and this change is ignored.
+        rerender(<Harness config={{ ...CONFIG, scale: 20 }} />);
+        expect(warn).not.toHaveBeenCalled();
+
+        act(() => emitLayout(300, 200));
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("(scale)"));
+    });
+
+    it("stays quiet for size and responsive, which layout owns on this platform", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { rerender } = render(<Harness config={CONFIG} />);
+        act(() => emitLayout(300, 200));
+
+        rerender(<Harness config={{ ...CONFIG, size: { width: 800, height: 600 } }} />);
+
+        expect(warn).not.toHaveBeenCalled();
     });
 });

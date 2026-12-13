@@ -211,4 +211,35 @@ describe("mount-only props warning", () => {
 
         expect(warn).not.toHaveBeenCalled();
     });
+
+    it("treats a missing key like undefined, and 0 like -0", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { rerender } = render(<Harness config={CONFIG} center={{ x: 0, y: 0 }} />);
+
+        rerender(<Harness config={{ ...CONFIG, minScale: undefined }} center={{ x: -0, y: 0 }} />);
+
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("compares against the props the current engine was built from after an engine handle swap", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        function Swap({ second, config }: { second: boolean; config: typeof CONFIG }) {
+            const a = useCanvasTileEngine();
+            const b = useCanvasTileEngine();
+            const [renderer] = useState(() => createFakeRenderer().renderer);
+            return <CanvasTileEngine engine={second ? b : a} config={config} renderer={renderer} />;
+        }
+
+        const { rerender } = render(<Swap second={false} config={CONFIG} />);
+
+        // The new engine is created from the new config: nothing was ignored.
+        rerender(<Swap second config={{ ...CONFIG, scale: 20 }} />);
+        expect(warn).not.toHaveBeenCalled();
+
+        // A change after that is measured against the second engine's config.
+        rerender(<Swap second config={{ ...CONFIG, scale: 30 }} />);
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("(scale)"));
+    });
 });
