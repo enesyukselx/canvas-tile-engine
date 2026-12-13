@@ -62,8 +62,9 @@ Payloads: [events.md](events.md#pointer-callback-payload). Which
 ### Lifecycle rules
 
 - `config`, `renderer` and `center` are read ONCE when the engine mounts;
-  later prop changes are ignored. To apply a whole new config or renderer,
-  remount with a `key`:
+  later prop changes are ignored (in dev, a changed `config`/`center` logs
+  a console warning naming what changed). To apply a whole new config or
+  renderer, remount with a `key`:
 
 ```tsx
 <CanvasTileEngine key={rendererName} engine={engine} config={config} renderer={makeRenderer(rendererName)} />
