@@ -557,22 +557,38 @@ describe("mount-only props warning (React Native)", () => {
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("center prop changed after the engine was created"));
     });
 
-    it("measures against the config the engine was built from, not the last render before layout", () => {
+    it("builds the engine from the props current at first layout, so an earlier change is not ignored", () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        const { rerender } = render(<Harness config={CONFIG} />);
+        let captured: EngineHandle | null = null;
 
-        // The memoized layout handler still holds the first render's config,
-        // so the engine is built with scale 10 and this change is ignored.
-        rerender(<Harness config={{ ...CONFIG, scale: 20 }} />);
-        expect(warn).not.toHaveBeenCalled();
+        function Early({ config }: { config: CanvasTileEngineConfig }) {
+            const engine = useCanvasTileEngine();
+            captured = engine;
+            // Stable renderer: the layout handler stays memoized from the first render.
+            const [renderer] = useState(() => createFakeRenderer().renderer);
+            return <CanvasTileEngine engine={engine} config={config} renderer={renderer} />;
+        }
 
+        const { rerender } = render(<Early config={CONFIG} />);
+        rerender(<Early config={{ ...CONFIG, scale: 20 }} />);
         act(() => emitLayout(300, 200));
 
-        expect(warn).toHaveBeenCalledTimes(1);
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining("(scale)"));
+        expect(captured!.getScale()).toBe(20);
+        expect(warn).not.toHaveBeenCalled();
     });
 
-    it("stays quiet for size and responsive, which layout owns on this platform", () => {
+    it("still reports the size limits, which layout does not own", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { rerender } = render(<Harness config={{ ...CONFIG, size: { width: 0, height: 0, maxWidth: 800 } }} />);
+        act(() => emitLayout(300, 200));
+
+        rerender(<Harness config={{ ...CONFIG, size: { width: 0, height: 0, maxWidth: 400 } }} />);
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("(size)"));
+    });
+
+    it("stays quiet for size.width/height and responsive, which layout owns on this platform", () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         const { rerender } = render(<Harness config={CONFIG} />);
         act(() => emitLayout(300, 200));

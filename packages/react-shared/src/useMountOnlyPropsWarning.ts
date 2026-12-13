@@ -1,16 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { CanvasTileEngineConfig, Coords } from "@canvas-tile-engine/core";
-
-// A bare `process.env.NODE_ENV` read, not a `typeof process` guard: Vite and
-// esbuild replace only that exact expression, so in the browser `process`
-// itself does not exist and a guard on it would turn the warning off for good.
-const isDev = () => {
-    try {
-        return process.env.NODE_ENV !== "production";
-    } catch {
-        return false;
-    }
-};
+import type { Coords } from "@canvas-tile-engine/core";
 
 /**
  * Structural equality for plain config data (objects, arrays, primitives).
@@ -33,21 +22,53 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /** Top-level config keys whose value differs between two configs. */
-function changedKeys(before: CanvasTileEngineConfig, after: CanvasTileEngineConfig): string[] {
-    const a = before as unknown as Record<string, unknown>;
-    const b = after as unknown as Record<string, unknown>;
+function changedKeys(before: object, after: object): string[] {
+    const a = before as Record<string, unknown>;
+    const b = after as Record<string, unknown>;
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((key) => !sameValue(a[key], b[key]));
+}
+
+type BuiltFrom = { config: object; center: Coords };
+type Warned = { config: boolean; center: boolean };
+
+/** Log, once per prop, what differs from the props the engine was built from. */
+function reportChanges(built: BuiltFrom, config: object, center: Coords, warned: Warned): void {
+    if (!warned.config) {
+        const keys = changedKeys(built.config, config);
+        if (keys.length > 0) {
+            warned.config = true;
+            console.warn(
+                `Canvas Tile Engine: the config prop changed after the engine was created (${keys.join(", ")}), ` +
+                    `but config is read once on creation, so the new value is not applied to the engine. ` +
+                    `To change the engine, use the runtime APIs on the engine handle (engine.setBounds, ` +
+                    `engine.setScaleLimits, engine.setEventHandlers, engine.setScale, ...) ` +
+                    `or remount the component with a new key to apply a whole new config. ` +
+                    `If the prop only mirrors engine state (such as the scale from onZoom), keep that state out of config.`,
+            );
+        }
+    }
+    if (!warned.center && !sameValue(built.center, center)) {
+        warned.center = true;
+        console.warn(
+            `Canvas Tile Engine: the center prop changed after the engine was created, ` +
+                `but center is only the initial center, so the new value is not applied to the engine. ` +
+                `Move the camera with engine.setCenter() or engine.goCenter(), ` +
+                `or remount the component with a new key. ` +
+                `If the prop only mirrors the camera (such as coords from onCoordsChange), pass a fixed initial center instead.`,
+        );
+    }
 }
 
 /** Tells the warning which props an engine was built from, and when it is gone. */
 export interface MountOnlyPropsTracker {
-    /** Call where the engine is constructed, with the exact values passed to it. */
-    created(config: CanvasTileEngineConfig, center: Coords): void;
+    /**
+     * Call where the engine is constructed, with the values it was built from
+     * (the same shape the hook is given on every render).
+     */
+    created(config: object, center: Coords): void;
     /** Call where the engine is destroyed. */
     destroyed(): void;
 }
-
-const NO_KEYS: readonly string[] = [];
 
 /**
  * Dev only: warn when `config` or `center` changes after the engine was
@@ -59,22 +80,18 @@ const NO_KEYS: readonly string[] = [];
  *
  * The baseline is what the mount component reports through the returned
  * tracker, not what some render saw: React Native creates the engine on first
- * layout from a memoized handler, and both platforms rebuild it when the
- * `engine` handle changes.
+ * layout, and both platforms rebuild it when the `engine` handle changes.
  *
  * `renderer` is deliberately not checked: an inline `new RendererCanvas()` is
  * the documented usage and has a new identity on every render.
  *
- * @param ignoredConfigKeys Top-level config keys the platform overrides
- * anyway, so a change to them is not worth reporting.
+ * @param config The config prop. A platform that overrides part of it on
+ * creation passes it with those fields blanked, here and to `created`, so a
+ * change to them is not reported.
  */
-export function useMountOnlyPropsWarning(
-    config: CanvasTileEngineConfig,
-    center: Coords,
-    ignoredConfigKeys: readonly string[] = NO_KEYS,
-): MountOnlyPropsTracker {
-    const baseline = useRef<{ config: CanvasTileEngineConfig; center: Coords } | null>(null);
-    const warned = useRef({ config: false, center: false });
+export function useMountOnlyPropsWarning(config: object, center: Coords): MountOnlyPropsTracker {
+    const baseline = useRef<BuiltFrom | null>(null);
+    const warned = useRef<Warned>({ config: false, center: false });
     const tracker = useRef<MountOnlyPropsTracker>({
         created: (createdConfig, createdCenter) => {
             baseline.current = { config: createdConfig, center: createdCenter };
@@ -87,30 +104,19 @@ export function useMountOnlyPropsWarning(
 
     useEffect(() => {
         const built = baseline.current;
-        if (!built || !isDev()) {
+        if (!built) {
             return;
         }
-        if (!warned.current.config) {
-            const keys = changedKeys(built.config, config).filter((key) => !ignoredConfigKeys.includes(key));
-            if (keys.length > 0) {
-                warned.current.config = true;
-                console.warn(
-                    `Canvas Tile Engine: the config prop changed after the engine was created (${keys.join(", ")}), ` +
-                        `but config is read once on creation, so the change was ignored. ` +
-                        `Use the runtime APIs on the engine handle for live updates (engine.setBounds, ` +
-                        `engine.setScaleLimits, engine.setEventHandlers, engine.setScale, ...) ` +
-                        `or remount the component with a new key to apply a whole new config.`,
-                );
+        // The NODE_ENV test is written inline, not through isDev(), so a
+        // production bundler folds it to `false` and drops reportChanges and
+        // its strings. The try covers a missing `process` (no bundler), and
+        // keeps a dev aid from ever breaking the app.
+        try {
+            if (process.env.NODE_ENV !== "production") {
+                reportChanges(built, config, center, warned.current);
             }
-        }
-        if (!warned.current.center && !sameValue(built.center, center)) {
-            warned.current.center = true;
-            console.warn(
-                `Canvas Tile Engine: the center prop changed after the engine was created, ` +
-                    `but center is only the initial center, so the change was ignored. ` +
-                    `Move the camera with engine.setCenter() or engine.goCenter(), ` +
-                    `or remount the component with a new key.`,
-            );
+        } catch {
+            // No warning is better than a crash here.
         }
     });
 
