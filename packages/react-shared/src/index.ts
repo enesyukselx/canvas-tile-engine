@@ -1,6 +1,7 @@
 export { useEngineHandle, type EngineHandleBase } from "./useEngineHandle";
 export { EngineContext, useEngineContext, type EngineContextValue, type AnyEngineHandle } from "./EngineContext";
 export type { CanvasTileEngineBaseProps } from "./types";
+export { useMountOnlyPropsWarning, type MountOnlyPropsTracker } from "./useMountOnlyPropsWarning";
 export {
     Rect,
     Circle,

@@ -15,6 +15,7 @@ import {
     type NormalizedPointer,
 } from "@canvas-tile-engine/core";
 import type { SkiaMount } from "@canvas-tile-engine/renderer-skia";
+import { useMountOnlyPropsWarning } from "@canvas-tile-engine/react-shared";
 import { EngineContext, type EngineContextValue } from "../context";
 import type { CanvasTileEngineProps } from "../types";
 
@@ -51,6 +52,15 @@ const handlersClaimTouches = (handlers: Readonly<EventHandlers>): boolean =>
 // Once per app session, not per map: a config shared with a web build would
 // otherwise repeat the same warning for every map that mounts.
 let warnedResponsiveIgnored = false;
+
+// The config as the mount-only props warning should compare it: this component
+// overrides `size.width`/`size.height` (measured layout) and `responsive`
+// (forced off) on creation, so a later change to them is not an ignored update.
+const withoutLayoutOwned = (config: CanvasTileEngineProps["config"]): object => ({
+    ...config,
+    responsive: undefined,
+    size: { ...config.size, width: undefined, height: undefined },
+});
 
 /**
  * Dev only: tell the app that `config.responsive` was dropped. Its modes drive
@@ -166,6 +176,16 @@ function CanvasTileEngineBase({
     // Local state starts false on every mount, so children always mount
     // after their own engine is attached.
     const [ready, setReady] = useState(false);
+
+    // Dev only: config and center are read once on first layout, so say so when they change later.
+    const mountOnlyProps = useMountOnlyPropsWarning(withoutLayoutOwned(config), center);
+
+    // The engine is created on first layout from the props current at that
+    // moment, not the ones the memoized layout handler closed over.
+    const creationPropsRef = useRef({ config, center });
+    useEffect(() => {
+        creationPropsRef.current = { config, center };
+    });
     // Bumped by the accessibility subscription below; its only job is to
     // re-render so the View re-reads the engine's resolved snapshot.
     const [, setA11yVersion] = useState(0);
@@ -303,6 +323,7 @@ function CanvasTileEngineBase({
             setSize({ width: w, height: h });
 
             if (!instanceRef.current) {
+                const { config, center } = creationPropsRef.current;
                 // First layout: create the engine sized to the measured area.
                 // `responsive` is forced off: layout owns the size here, and
                 // core's resize() refuses to run while a mode is set, so a
@@ -316,6 +337,7 @@ function CanvasTileEngineBase({
                     size: { ...config.size, width: w, height: h },
                 };
                 const instance = new CanvasTileEngineCore<SkiaMount, SkImage>(mount, mergedConfig, renderer, center);
+                mountOnlyProps.created(withoutLayoutOwned(config), center);
                 wireCallbacks(instance);
                 // The engine is created lazily on first layout, so a signal
                 // that arrived before now has to be replayed into it.
@@ -445,9 +467,10 @@ function CanvasTileEngineBase({
             unsubscribeEventHandlersRef.current = null;
             instanceRef.current?.destroy();
             instanceRef.current = null;
+            mountOnlyProps.destroyed();
             engine._setInstance(null);
         };
-    }, [engine, finishGesture]);
+    }, [engine, finishGesture, mountOnlyProps]);
 
     const markMultiTouch = useCallback(() => {
         multiTouchRef.current = true;

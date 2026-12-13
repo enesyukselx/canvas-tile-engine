@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import type { CanvasTileEngineConfig, Rect as RectType } from "@canvas-tile-engine/core";
@@ -531,5 +532,69 @@ describe("CanvasTileEngine mount component (React Native)", () => {
             expect(view.accessibilityHint).toBe("Swipe to pan");
             expect(view.accessibilityRole).toBe("image");
         });
+    });
+});
+
+describe("mount-only props warning (React Native)", () => {
+    function Harness({ config, center }: { config: CanvasTileEngineConfig; center?: { x: number; y: number } }) {
+        const engine = useCanvasTileEngine();
+        // A stable renderer keeps the layout handler memoized, as in a real app.
+        const [renderer] = useState(() => createFakeRenderer().renderer);
+        return <CanvasTileEngine engine={engine} config={config} center={center} renderer={renderer} />;
+    }
+
+    it("warns when config or center changes after the first layout", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { rerender } = render(<Harness config={CONFIG} />);
+        act(() => emitLayout(300, 200));
+
+        rerender(<Harness config={{ ...CONFIG, scale: 20 }} center={{ x: 5, y: 0 }} />);
+
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(warn).toHaveBeenCalledWith(
+            expect.stringContaining("config prop changed after the engine was created (scale)"),
+        );
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("center prop changed after the engine was created"));
+    });
+
+    it("builds the engine from the props current at first layout, so an earlier change is not ignored", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        let captured: EngineHandle | null = null;
+
+        function Early({ config }: { config: CanvasTileEngineConfig }) {
+            const engine = useCanvasTileEngine();
+            captured = engine;
+            // Stable renderer: the layout handler stays memoized from the first render.
+            const [renderer] = useState(() => createFakeRenderer().renderer);
+            return <CanvasTileEngine engine={engine} config={config} renderer={renderer} />;
+        }
+
+        const { rerender } = render(<Early config={CONFIG} />);
+        rerender(<Early config={{ ...CONFIG, scale: 20 }} />);
+        act(() => emitLayout(300, 200));
+
+        expect(captured!.getScale()).toBe(20);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("still reports the size limits, which layout does not own", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { rerender } = render(<Harness config={{ ...CONFIG, size: { width: 0, height: 0, maxWidth: 800 } }} />);
+        act(() => emitLayout(300, 200));
+
+        rerender(<Harness config={{ ...CONFIG, size: { width: 0, height: 0, maxWidth: 400 } }} />);
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("(size)"));
+    });
+
+    it("stays quiet for size.width/height and responsive, which layout owns on this platform", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { rerender } = render(<Harness config={CONFIG} />);
+        act(() => emitLayout(300, 200));
+
+        rerender(<Harness config={{ ...CONFIG, size: { width: 800, height: 600 } }} />);
+
+        expect(warn).not.toHaveBeenCalled();
     });
 });

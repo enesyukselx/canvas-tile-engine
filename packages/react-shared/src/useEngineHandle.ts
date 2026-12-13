@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { normalizeConfig } from "@canvas-tile-engine/core";
+import { isDev } from "./isDev";
 import type {
     DrawOptions,
     DrawItems,
@@ -43,7 +44,7 @@ const DUMMY_DRAW_HANDLE: DrawHandle = { layer: -1, id: Symbol("dummy") };
  * no-ops, which makes remount/ordering bugs invisible.
  */
 function droppedDraw(method: string): DrawHandle {
-    if (typeof process !== "undefined" && process.env.NODE_ENV !== "production") {
+    if (isDev()) {
         console.warn(
             `Canvas Tile Engine: ${method}() was called before the engine mounted, so the call was dropped. ` +
                 `Make imperative draw calls from an effect that returns early while engine.instance is null ` +
@@ -54,8 +55,6 @@ function droppedDraw(method: string): DrawHandle {
     }
     return DUMMY_DRAW_HANDLE;
 }
-
-const isDev = () => typeof process !== "undefined" && process.env.NODE_ENV !== "production";
 
 /**
  * Dev only: the live id-less registrations made through a handle, per engine,
