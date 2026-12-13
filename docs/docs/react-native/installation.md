@@ -181,7 +181,7 @@ import { Skia } from "@canvas-tile-engine/react-native";
 
 ## Runtime Notes
 
-- `config`, `center`, and `renderer` are read when the native engine is created on first layout.
+- `config`, `center`, and `renderer` are read when the native engine is created on first layout. In development, a later `config` or `center` change logs a console warning instead of being applied.
 - Use `engine.setEventHandlers`, `engine.setBounds`, `engine.setCenter`, `engine.goCenter`, `engine.setScale`, `engine.goScale`, `engine.setScaleLimits`, `zoomIn`, and `zoomOut` for runtime changes.
 - Static helpers record and replay Skia pictures keyed by `cacheKey`.
 - The React Native wrapper owns layout, touch handling (via react-native-gesture-handler), tap detection, and presentation.

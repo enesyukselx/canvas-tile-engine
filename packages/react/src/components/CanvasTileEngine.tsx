@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback, useMemo, useState } from "react";
 import { CanvasTileEngine as CanvasTileEngineCore } from "@canvas-tile-engine/core";
+import { useMountOnlyPropsWarning } from "@canvas-tile-engine/react-shared";
 import { EngineContext, type EngineContextValue } from "../context";
 import type { CanvasTileEngineProps } from "../types";
 
@@ -85,6 +86,9 @@ function CanvasTileEngineBase({
     // is attached.
     const [ready, setReady] = useState(false);
 
+    // Dev only: config and center are read once below, so say so when they change later.
+    useMountOnlyPropsWarning(config, center, ready);
+
     // Stable callback refs
     const callbacksRef = useRef({
         onCoordsChange,
@@ -144,16 +148,26 @@ function CanvasTileEngineBase({
         }
 
         // Create engine instance
-        const instance = new CanvasTileEngineCore(container, config, renderer, center);
+        const instance = new CanvasTileEngineCore(
+            container,
+            config,
+            renderer,
+            center,
+        );
 
         // Set up callbacks using stable refs
-        instance.onCoordsChange = (coords) => callbacksRef.current.onCoordsChange?.(coords);
+        instance.onCoordsChange = (coords) =>
+            callbacksRef.current.onCoordsChange?.(coords);
         instance.onClick = (...args) => callbacksRef.current.onClick?.(...args);
-        instance.onRightClick = (...args) => callbacksRef.current.onRightClick?.(...args);
+        instance.onRightClick = (...args) =>
+            callbacksRef.current.onRightClick?.(...args);
         instance.onHover = (...args) => callbacksRef.current.onHover?.(...args);
-        instance.onMouseDown = (...args) => callbacksRef.current.onMouseDown?.(...args);
-        instance.onMouseUp = (...args) => callbacksRef.current.onMouseUp?.(...args);
-        instance.onMouseLeave = (...args) => callbacksRef.current.onMouseLeave?.(...args);
+        instance.onMouseDown = (...args) =>
+            callbacksRef.current.onMouseDown?.(...args);
+        instance.onMouseUp = (...args) =>
+            callbacksRef.current.onMouseUp?.(...args);
+        instance.onMouseLeave = (...args) =>
+            callbacksRef.current.onMouseLeave?.(...args);
         instance.onDraw = (...args) => callbacksRef.current.onDraw?.(...args);
         instance.onResize = () => callbacksRef.current.onResize?.();
         instance.onZoom = (scale) => callbacksRef.current.onZoom?.(scale);

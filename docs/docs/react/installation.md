@@ -64,7 +64,7 @@ import { RendererWebGL } from "@canvas-tile-engine/renderer-webgl";
 <CanvasTileEngine engine={engine} config={config} renderer={new RendererWebGL()} />;
 ```
 
-`config`, `center`, and `renderer` are read when the component mounts. Later prop changes are intentionally ignored. Use runtime APIs for live updates:
+`config`, `center`, and `renderer` are read when the component mounts. Later prop changes are intentionally ignored. In development, a `config` or `center` change after mount logs a console warning that names what changed (props are compared by value, so an inline `config={{ ... }}` with the same content stays quiet). Use runtime APIs for live updates:
 
 ```tsx
 engine.setBounds({ minX: 0, maxX: 100, minY: 0, maxY: 100 });
