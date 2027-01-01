@@ -21,11 +21,10 @@ export type DefaultImage = GlobalInstance<"HTMLImageElement">;
  */
 export type ImageSource<TImage = DefaultImage> =
     TImage extends GlobalInstance<"HTMLImageElement", never>
-        ?
-              | TImage
-              | GlobalInstance<"HTMLCanvasElement", never>
-              | GlobalInstance<"OffscreenCanvas", never>
-              | GlobalInstance<"ImageBitmap", never>
+        ? | TImage
+          | GlobalInstance<"HTMLCanvasElement", never>
+          | GlobalInstance<"OffscreenCanvas", never>
+          | GlobalInstance<"ImageBitmap", never>
         : TImage;
 export type BrowserElement = GlobalInstance<"HTMLElement", never>;
 export type BrowserCanvas = GlobalInstance<"HTMLCanvasElement", never>;
